@@ -1,6 +1,6 @@
 # 驗收矩陣
 
-本表列出測試設計及通過條件。A00 已通過。[P0](../tracking/handoff/start.md#p0-成果與獨立驗收) 提供工具鏈、相依限制及切換前行為的部分證據。[P1](../tracking/p1.md) 補上共用介面、連線及重試驗收，各項產品驗收於對應階段完成。實際結果與版本由[任務卡](../tracking/tasks.md)追蹤。通用隔離規則見[驗證規範](../../.agent-rules/verification.md)。
+本表列出測試設計及通過條件。A00 已通過。[P0](../tracking/handoff/p0.md) 提供工具鏈、相依限制及切換前行為的部分證據。[P1](../tracking/p1.md) 補上共用介面、連線及重試驗收，各項產品驗收於對應階段完成。實際結果與版本由[任務卡](../tracking/tasks.md)追蹤。通用隔離規則見[驗證規範](../../.agent-rules/verification.md)。
 
 ## 交付判斷
 
