@@ -2,6 +2,7 @@ package source_test
 
 import (
 	"context"
+	"flag"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,13 +13,18 @@ import (
 	corgi "github.com/whippet/corgi/sdks/go"
 )
 
-// 固定舊版行為的反例。修正後的上游測試應改為只允許一次建案。
+var singleCreate = flag.Bool("single-create", false, "RU-13 建案斷線後只允許一次 POST")
+
 func TestLostResponse(t *testing.T) {
+	wantCreate := int32(2) // P0 預設重現舊版透明重送。
+	if *singleCreate {
+		wantCreate = 1
+	}
 	for _, tc := range []struct {
 		name string
 		want int32
 	}{
-		{"create", 2},
+		{"create", wantCreate},
 		{"send", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -51,7 +57,7 @@ func TestLostResponse(t *testing.T) {
 			}
 			t.Logf("POST=%d error=%t", posts.Load(), err != nil)
 			if posts.Load() != tc.want || (err != nil) != (tc.want == 1) {
-				t.Errorf("與固定基準不同，請重新判定重送行為")
+				t.Errorf("預期 POST=%d error=%t", tc.want, tc.want == 1)
 			}
 		})
 	}
