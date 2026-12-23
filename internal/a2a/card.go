@@ -163,12 +163,9 @@ type signature struct {
 
 // choose 依名片順序選第一個符合設定的介面，其他網址一律不採用。
 func (c *Cards) choose(interfaces []cardInterface) (rudy.Protocol, string, error) {
-	endpoint := policy.URL(c.source.Endpoint)
 	found := false
 	for _, i := range interfaces {
-		u := policy.URL(i.URL)
-		if u == nil || u.Scheme != endpoint.Scheme || !strings.EqualFold(u.Host, endpoint.Host) ||
-			strings.TrimSuffix(u.EscapedPath(), "/") != strings.TrimSuffix(endpoint.EscapedPath(), "/") {
+		if !SameEndpoint(i.URL, c.source.Endpoint) {
 			continue
 		}
 		found = true
@@ -191,6 +188,13 @@ func (c *Cards) choose(interfaces []cardInterface) (rudy.Protocol, string, error
 		return "", "", rudy.UnsupportedCapability
 	}
 	return "", "", rudy.EndpointDenied
+}
+
+// SameEndpoint 比對兩個端點網址，忽略結尾斜線與主機大小寫。
+func SameEndpoint(a, b string) bool {
+	u, v := policy.URL(a), policy.URL(b)
+	return u != nil && v != nil && u.Scheme == v.Scheme && strings.EqualFold(u.Host, v.Host) &&
+		strings.TrimSuffix(u.EscapedPath(), "/") == strings.TrimSuffix(v.EscapedPath(), "/")
 }
 
 // segment 核對放入 HTTP+JSON 路徑的識別碼。SDK 組合路徑時會化簡相對路徑，
