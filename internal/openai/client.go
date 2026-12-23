@@ -2,8 +2,14 @@
 package openai
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
+	"net/http/httptrace"
 
+	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/retry"
 	sdk "github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/responses"
@@ -20,4 +26,101 @@ type Client struct {
 func New(endpoint string, client *http.Client) *Client {
 	opts := []option.RequestOption{option.WithBaseURL(endpoint), option.WithHTTPClient(client), option.WithMaxRetries(0)}
 	return &Client{sdk.NewChatCompletionService(opts...), responses.NewResponseService(opts...), sdk.NewModelService(opts...)}
+}
+
+type Model struct {
+	ID      string `json:"id"`
+	OwnedBy string `json:"owned_by"`
+}
+
+// Models 讀取一次模型清單。重試與期限由呼叫端套用。
+func (c *Client) Models(ctx context.Context) ([]Model, error) {
+	body, resp, err := call(ctx, func(opts ...option.RequestOption) error {
+		_, err := c.models.List(ctx, opts...)
+		return err
+	})
+	if err != nil {
+		var detail *rudy.Error
+		if errors.As(err, &detail) {
+			switch detail.HTTPStatus {
+			case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
+				detail.Kind = rudy.UnsupportedCapability
+			}
+		}
+		return nil, err
+	}
+	var list struct {
+		Data []Model `json:"data"`
+	}
+	if json.Unmarshal(body, &list) != nil || list.Data == nil {
+		return nil, invalidResponse(resp, "")
+	}
+	return list.Data, nil
+}
+
+// Generate 送出一次推論。Status 為 unknown 時，由呼叫端在 Policy.Do 之外
+// 補上 UnknownOutcome，因為 Classify 不保留合併後的取消錯誤。
+func (c *Client) Generate(ctx context.Context, protocol rudy.Protocol, req Request) (Reply, error) {
+	sent := false
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { sent = true }})
+	body, resp, err := call(ctx, func(opts ...option.RequestOption) error {
+		if protocol == rudy.ChatCompletions {
+			_, err := c.chat.New(ctx, chatParams(req), opts...)
+			return err
+		}
+		_, err := c.responses.New(ctx, responseParams(req), opts...)
+		return err
+	})
+	switch {
+	case resp == nil && !sent:
+		return NewReply(rudy.StatusNotSent), err
+	case resp != nil && rejected(resp.StatusCode):
+		return NewReply(rudy.StatusRejected), err
+	case err != nil:
+		return NewReply(rudy.StatusUnknown), err
+	}
+	decode := decodeResponse
+	if protocol == rudy.ChatCompletions {
+		decode = decodeChat
+	}
+	reply, err := decode(body, resp)
+	if err == nil && len(req.Schema) != 0 && reply.Refusal == "" && len(reply.ToolCalls) == 0 {
+		if !json.Valid([]byte(reply.Text)) {
+			return reply, invalidResponse(resp, "")
+		}
+		reply.Data = json.RawMessage(reply.Text)
+	}
+	return reply, err
+}
+
+// call 取回原始本文，不採用 SDK 的寬鬆解析。只要收到狀態碼，
+// 即使錯誤本文不是 JSON 或讀取中斷，仍依狀態碼分類。
+func call(ctx context.Context, send func(...option.RequestOption) error) (body []byte, resp *http.Response, err error) {
+	err = send(option.WithResponseBodyInto(&body), option.WithResponseInto(&resp))
+	switch {
+	case resp != nil && rejected(resp.StatusCode):
+	case err != nil && ctx.Err() != nil:
+		return nil, resp, ctx.Err()
+	case resp == nil || resp.StatusCode/100 == 2:
+		return body, resp, err
+	}
+	var code string
+	var detail *sdk.Error
+	if errors.As(err, &detail) {
+		code = detail.Code
+	}
+	return nil, resp, retry.HTTP(resp.StatusCode, code, resp.Header.Get("X-Request-Id"), resp.Header.Get("Retry-After"))
+}
+
+// rejected 只列可確認來源未執行的狀態碼，其餘一律視為結果不明。
+func rejected(status int) bool {
+	return status/100 == 4 && status != http.StatusRequestTimeout || status == http.StatusNotImplemented
+}
+
+func invalidResponse(resp *http.Response, code string) *rudy.Error {
+	return sourceError(rudy.InvalidResponse, resp, code)
+}
+
+func sourceError(kind rudy.ErrorKind, resp *http.Response, code string) *rudy.Error {
+	return &rudy.Error{Kind: kind, HTTPStatus: resp.StatusCode, SourceCode: code, TraceID: resp.Header.Get("X-Request-Id")}
 }
