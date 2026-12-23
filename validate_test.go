@@ -2,6 +2,7 @@ package rudy
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -22,6 +23,26 @@ func TestSourceValidate(t *testing.T) {
 	for _, s := range []Source{base, model, gateway} {
 		if !errors.Is(s.Validate(), InvalidConfig) {
 			t.Fatal("accepted invalid configuration")
+		}
+	}
+}
+
+func TestCardTrustValidate(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("0a", 32)
+	for _, test := range []struct {
+		trust CardTrust
+		want  error
+	}{
+		{CardTrust{URL: "https://agent.invalid/card.json", Digest: digest}, nil},
+		{CardTrust{URL: "https://other.invalid/card.json"}, EndpointDenied},
+		{CardTrust{URL: "https://agent.invalid:8443/card.json"}, EndpointDenied},
+		{CardTrust{URL: "card.json"}, InvalidConfig},
+		{CardTrust{Digest: digest[7:]}, InvalidConfig},
+		{CardTrust{Digest: strings.ToUpper(digest)}, InvalidConfig},
+	} {
+		s := Source{ID: "synthetic", Version: "1", Kind: SourceAgent, Endpoint: "https://agent.invalid/a2a", CardTrust: test.trust}
+		if err := s.Validate(); !errors.Is(err, test.want) {
+			t.Errorf("%+v: %v", test.trust, err)
 		}
 	}
 }

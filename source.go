@@ -77,10 +77,11 @@ type CorgiConfig struct {
 }
 
 // CardTrust 用於直連 Agent。未指定簽章金鑰或摘要時僅信任核准端點。
-// Corgi 另依受信任 Gateway 的金鑰驗證。
+// 同時指定時兩者都要通過。Corgi 另依受信任 Gateway 的金鑰驗證。
 type CardTrust struct {
-	SigningKeyRef string
-	Digest        string
+	URL           string // 名片位址，須與 Endpoint 同源。空值採同源的 /.well-known/agent-card.json。
+	SigningKeyRef string // 由憑證解析器取得，內容為一或多個 PEM 公開金鑰。
+	Digest        string // 名片原始位元組的 sha256:<64 位小寫十六進位>。
 }
 
 // NetworkPolicy 的允許清單接受主機名稱、IP 或 CIDR。

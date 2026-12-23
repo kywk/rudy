@@ -73,6 +73,7 @@ type Target struct {
 	Kind      SourceKind
 	Protocol  Protocol
 	Endpoint  string
+	Tenant    string // 核對名片後選定的 A2A 租戶，查件沿用。
 	Gateway   string
 	ProjectID string
 	Alias     string

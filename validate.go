@@ -11,7 +11,7 @@ import (
 
 // Validate 僅檢查設定，不查 DNS、不取得憑證。Runtime 可在載入設定後注入。
 func (s Source) Validate() error {
-	for _, v := range []string{s.ID, s.Version, s.Model, s.CredentialRef, s.CardTrust.SigningKeyRef, s.CardTrust.Digest} {
+	for _, v := range []string{s.ID, s.Version, s.Model, s.CredentialRef, s.CardTrust.SigningKeyRef, s.CardTrust.Digest, s.CardTrust.URL} {
 		if strings.TrimSpace(v) != v {
 			return InvalidConfig
 		}
@@ -69,7 +69,32 @@ func (s Source) Validate() error {
 	default:
 		return InvalidConfig
 	}
-	return s.validateNetwork()
+	if err := s.validateNetwork(); err != nil {
+		return err
+	}
+	return s.validateCard()
+}
+
+// 名片只能取自核准端點的同一來源，避免把憑證送往其他主機。
+func (s Source) validateCard() error {
+	t := s.CardTrust
+	if t.Digest != "" {
+		sum, ok := strings.CutPrefix(t.Digest, "sha256:")
+		if !ok || len(sum) != 64 || strings.Trim(sum, "0123456789abcdef") != "" {
+			return InvalidConfig
+		}
+	}
+	if t.URL == "" {
+		return nil
+	}
+	u, endpoint := policy.URL(t.URL), policy.URL(s.Endpoint)
+	if u == nil {
+		return InvalidConfig
+	}
+	if u.Scheme != endpoint.Scheme || !strings.EqualFold(u.Host, endpoint.Host) || !policy.Approved(u, s.Network.PrivateHTTPEndpoints, s.Network.Allowlist) {
+		return EndpointDenied
+	}
+	return nil
 }
 
 func (s Source) validateNetwork() error {
