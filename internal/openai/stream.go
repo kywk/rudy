@@ -341,7 +341,8 @@ func (a *assembly) response(name string, raw []byte) (string, bool) {
 			ID    string `json:"id"`
 			Model string `json:"model"`
 		}
-		if json.Unmarshal(in.Response, &reply) != nil {
+		// 進度事件只用來提早取得識別碼，缺少時不影響後續內容。
+		if present(in.Response) && json.Unmarshal(in.Response, &reply) != nil {
 			return name, false
 		}
 		a.reply.ID, a.reply.Model = cmp.Or(a.reply.ID, reply.ID), cmp.Or(a.reply.Model, reply.Model)
