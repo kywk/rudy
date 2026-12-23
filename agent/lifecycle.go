@@ -63,10 +63,14 @@ func needsAction(result rudy.Result) error {
 	return &rudy.Error{Kind: rudy.UnsupportedCapability, SourceCode: state, Reason: "task requires caller action"}
 }
 
-func (c *Client) query(ctx context.Context, target rudy.Target, record rudy.TaskRecord) (rudy.Result, error) {
+func (c *Client) get(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
+	target, err := c.checkTask(record)
+	if err != nil {
+		return keep(record), err
+	}
 	var reply rudy.Result
 	var status rudy.Status
-	err := c.policy.Do(ctx, retry.Query, func(ctx context.Context) (err error) {
+	err = c.policy.Do(ctx, retry.Query, func(ctx context.Context) (err error) {
 		reply, status, err = c.api.Get(ctx, target, record.TaskID)
 		return err
 	})
@@ -76,10 +80,44 @@ func (c *Client) query(ctx context.Context, target rudy.Target, record rudy.Task
 	return adopt(record, reply), err
 }
 
-func (c *Client) cancel(ctx context.Context, target rudy.Target, record rudy.TaskRecord) (rudy.Result, error) {
+func (c *Client) wait(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
+	ctx, cancel := c.policy.WaitContext(ctx)
+	defer cancel()
+	for delay := minPoll; ; delay = min(2*delay, maxPoll) {
+		result, err := c.get(ctx, record)
+		if err != nil || result.Status != rudy.StatusAccepted {
+			return result, err
+		}
+		if err := needsAction(result); err != nil {
+			return result, err
+		}
+		if err := retry.Wait(ctx, delay); err != nil {
+			return result, err
+		}
+		record = *result.Task
+	}
+}
+
+func (c *Client) recover(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
+	if record.TaskID != "" || record.MessageID == "" {
+		return c.get(ctx, record)
+	}
+	if _, err := c.check(record); err != nil {
+		return keep(record), err
+	}
+	record.Status = rudy.StatusUnknown
+	_, err := retry.LostResponse(record, rudy.UnsupportedCapability)
+	return keep(record), err
+}
+
+func (c *Client) cancel(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
+	target, err := c.checkTask(record)
+	if err != nil {
+		return keep(record), err
+	}
 	var reply rudy.Result
 	status := rudy.StatusNotSent
-	err := c.policy.Do(ctx, retry.CancelTask, func(ctx context.Context) (err error) {
+	err = c.policy.Do(ctx, retry.CancelTask, func(ctx context.Context) (err error) {
 		reply, status, err = c.api.Cancel(ctx, target, record.TaskID)
 		return err
 	})

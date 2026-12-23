@@ -54,6 +54,19 @@ func (c *Client) prepare(ctx context.Context, req rudy.Request, streaming bool) 
 	return target, nil
 }
 
+func (c *Client) send(ctx context.Context, req rudy.Request) (rudy.Result, error) {
+	result := a2a.NewResult(rudy.StatusNotSent)
+	target, err := c.prepare(ctx, req, false)
+	if err != nil {
+		return result, err
+	}
+	err = c.policy.Do(ctx, retry.Send, func(ctx context.Context) (err error) {
+		result, err = c.api.Send(ctx, target.Protocol, target.Tenant, req)
+		return err
+	})
+	return c.settle(result, err, target, req)
+}
+
 func (c *Client) record(target rudy.Target, req rudy.Request, id string, status rudy.Status) rudy.TaskRecord {
 	return rudy.TaskRecord{RequestID: req.RequestID, SourceID: c.source.ID, SourceVersion: c.source.Version,
 		Target: target, MessageID: req.MessageID, TaskID: id, Status: status}

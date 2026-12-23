@@ -9,11 +9,20 @@ import (
 	"github.com/kywk/rudy/internal/retry"
 )
 
-// stream 開啟一次串流並讀到任務結束。ctx 供回呼使用，live 另含整體期限。
-func (c *Client) stream(ctx, live context.Context, target rudy.Target, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
+// stream 開啟一次串流並讀到任務結束。ctx 供回呼使用，live 供 Rudy 的請求使用，另加整體期限。
+func (c *Client) stream(ctx, live context.Context, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
+	if !opts.RemoteDeadline.IsZero() {
+		return a2a.NewResult(rudy.StatusNotSent), &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "remote deadline is not supported"}
+	}
+	live, cancel := c.policy.WaitContext(live)
+	defer cancel()
+	target, err := c.prepare(live, req, true)
+	if err != nil {
+		return a2a.NewResult(rudy.StatusNotSent), err
+	}
 	var events *a2a.Stream
 	status := rudy.StatusNotSent
-	err := c.policy.Do(live, retry.Send, func(opening context.Context) (err error) {
+	err = c.policy.Do(live, retry.Send, func(opening context.Context) (err error) {
 		events, status, err = c.api.Stream(opening, live, c.policy, target, req)
 		return err
 	})
@@ -38,12 +47,19 @@ func (c *Client) stream(ctx, live context.Context, target rudy.Target, req rudy.
 	return result, failed
 }
 
-func (c *Client) subscribe(ctx, live context.Context, target rudy.Target, record rudy.TaskRecord, onEvent func(context.Context, rudy.Event) error) (rudy.Result, error) {
+// subscribe 的 ctx 與 live 同 stream。
+func (c *Client) subscribe(ctx, live context.Context, record rudy.TaskRecord, onEvent func(context.Context, rudy.Event) error) (rudy.Result, error) {
+	target, err := c.checkTask(record)
+	if err != nil {
+		return keep(record), err
+	}
+	live, cancel := c.policy.WaitContext(live)
+	defer cancel()
 	// 唯讀操作可重試，但取得標頭的期限與送件相同。
 	opening := c.policy
 	opening.Timeouts.Query = opening.Timeouts.Send
 	var events *a2a.Stream
-	err := opening.Do(live, retry.Query, func(ctx context.Context) (err error) {
+	err = opening.Do(live, retry.Query, func(ctx context.Context) (err error) {
 		events, err = c.api.Subscribe(ctx, live, c.policy, target, record)
 		return err
 	})

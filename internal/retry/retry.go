@@ -63,6 +63,15 @@ func (p Policy) limits(op Operation) (time.Duration, int, error) {
 	return d, n, nil
 }
 
+type retriesKey struct{}
+
+// Track 讓使用回傳 context 的 Do 累計重試次數。每次公開操作各自呼叫，
+// 巢狀操作才不會計入外層。計數不可並行讀寫。
+func Track(ctx context.Context) (context.Context, *int) {
+	n := new(int)
+	return context.WithValue(ctx, retriesKey{}, n), n
+}
+
 // Do 包含退避在內只設定一次期限。call 須遵守 ctx，僅執行一次請求，
 // 並在返回前完成讀取。正常查件後的下一次輪詢另呼叫 Do。
 func (p Policy) Do(parent context.Context, op Operation, call func(context.Context) error) error {
@@ -73,12 +82,16 @@ func (p Policy) Do(parent context.Context, op Operation, call func(context.Conte
 	ctx, cancel := context.WithTimeout(parent, d)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
+	retries, _ := parent.Value(retriesKey{}).(*int)
 	for attempt := 0; ; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return Classify(err)
 		}
 		if !time.Now().Before(deadline) {
 			return Classify(context.DeadlineExceeded)
+		}
+		if attempt > 0 && retries != nil {
+			*retries++
 		}
 		err := Classify(call(ctx))
 		if err == nil || attempt >= n || !temporary(err) {
