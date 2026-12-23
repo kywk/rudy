@@ -1,11 +1,14 @@
 package openai
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/retry"
 )
 
 // Reply 是協定無關的回覆，由 model 套件轉為公開型別。
@@ -54,11 +57,17 @@ type chatReply struct {
 			} `json:"tool_calls"`
 		} `json:"message"`
 	} `json:"choices"`
-	Usage struct {
-		Input  *int64 `json:"prompt_tokens"`
-		Output *int64 `json:"completion_tokens"`
-		Total  *int64 `json:"total_tokens"`
-	} `json:"usage"`
+	Usage chatUsage `json:"usage"`
+}
+
+type chatUsage struct {
+	Input  *int64 `json:"prompt_tokens"`
+	Output *int64 `json:"completion_tokens"`
+	Total  *int64 `json:"total_tokens"`
+}
+
+func (r *Reply) setUsage(input, output, total *int64) {
+	r.Usage.InputTokens, r.Usage.OutputTokens, r.Usage.TotalTokens = tokens(input), tokens(output), tokens(total)
 }
 
 func decodeChat(body []byte, resp *http.Response) (Reply, error) {
@@ -74,20 +83,38 @@ func decodeChat(body []byte, resp *http.Response) (Reply, error) {
 	for _, call := range choice.Message.ToolCalls {
 		reply.ToolCalls = append(reply.ToolCalls, ToolCall{ID: call.ID, Name: call.Function.Name, Arguments: call.Function.Arguments})
 	}
-	reply.Usage.InputTokens, reply.Usage.OutputTokens, reply.Usage.TotalTokens = tokens(in.Usage.Input), tokens(in.Usage.Output), tokens(in.Usage.Total)
-	switch choice.FinishReason {
+	reply.setUsage(in.Usage.Input, in.Usage.Output, in.Usage.Total)
+	err := reply.finishChat(resp)
+	return reply, err
+}
+
+// finishChat 依 FinishReason 決定狀態。
+func (r *Reply) finishChat(resp *http.Response) error {
+	switch r.FinishReason {
 	case "stop", "tool_calls":
-		reply.Status = rudy.StatusCompleted
-		return reply, nil
+		r.Status = rudy.StatusCompleted
+		return nil
 	case "length":
-		reply.Status = rudy.StatusFailed
-		return reply, invalidResponse(resp, "max_output_tokens")
+		r.Status = rudy.StatusFailed
+		return invalidResponse(resp, "max_output_tokens")
 	case "content_filter":
-		reply.Status = rudy.StatusFailed
-		return reply, invalidResponse(resp, "content_filter")
+		r.Status = rudy.StatusFailed
+		return invalidResponse(resp, "content_filter")
 	}
 	// 無法判讀結束原因時不推定完成，保留內容供呼叫端判斷。
-	return reply, invalidResponse(resp, "")
+	return invalidResponse(resp, "")
+}
+
+// structure 在要求結構化輸出時填入 Data。拒答與工具要求沒有結構化內容。
+func (r *Reply) structure(req Request, resp *http.Response) error {
+	if len(req.Schema) == 0 || r.Refusal != "" || len(r.ToolCalls) != 0 {
+		return nil
+	}
+	if !json.Valid([]byte(r.Text)) {
+		return invalidResponse(resp, "")
+	}
+	r.Data = json.RawMessage(r.Text)
+	return nil
 }
 
 type responseReply struct {
@@ -114,15 +141,18 @@ type responseReply struct {
 	} `json:"usage"`
 }
 
-func decodeResponse(body []byte, resp *http.Response) (Reply, error) {
-	reply := NewReply(rudy.StatusUnknown)
+// decodeResponse 以完整回覆為準。reply 帶入串流已收到的片段，
+// 僅在完整回覆缺少輸出或無法解析時保留。一般請求傳入空白回覆。
+func decodeResponse(body []byte, resp *http.Response, reply Reply) (Reply, error) {
 	reply.RawOutput = body
 	var in responseReply
 	if json.Unmarshal(body, &in) != nil {
 		return reply, invalidResponse(resp, "")
 	}
-	reply.ID, reply.Model, reply.FinishReason = in.ID, in.Model, in.Status
-	reply.Usage.InputTokens, reply.Usage.OutputTokens, reply.Usage.TotalTokens = tokens(in.Usage.Input), tokens(in.Usage.Output), tokens(in.Usage.Total)
+	reply.ID, reply.Model = cmp.Or(in.ID, reply.ID), cmp.Or(in.Model, reply.Model)
+	reply.FinishReason = cmp.Or(in.Status, reply.FinishReason)
+	reply.setUsage(in.Usage.Input, in.Usage.Output, in.Usage.Total)
+	var out Reply
 	for _, item := range in.Output {
 		switch item.Type {
 		case "message":
@@ -137,37 +167,46 @@ func decodeResponse(body []byte, resp *http.Response) (Reply, error) {
 			for _, part := range parts {
 				switch part.Type {
 				case "output_text":
-					reply.Text += part.Text
+					out.Text += part.Text
 				case "refusal":
-					reply.Refusal += part.Refusal
+					out.Refusal += part.Refusal
 				}
 			}
 		case "function_call":
-			reply.ToolCalls = append(reply.ToolCalls, ToolCall{ID: item.CallID, Name: item.Name, Arguments: item.Arguments})
+			out.ToolCalls = append(out.ToolCalls, ToolCall{ID: item.CallID, Name: item.Name, Arguments: item.Arguments})
 		}
 	}
+	received := in.Output != nil
+	if len(in.Output) != 0 {
+		reply.Text, reply.Refusal, reply.ToolCalls = out.Text, out.Refusal, out.ToolCalls
+	} else if reply.Text != "" || reply.Refusal != "" || len(reply.ToolCalls) != 0 {
+		received = true
+	}
 	switch {
-	case in.Status == "completed" && in.Output != nil:
+	case reply.FinishReason == "completed" && received:
 		reply.Status = rudy.StatusCompleted
 		return reply, nil
-	case in.Status == "incomplete":
+	case reply.FinishReason == "incomplete":
 		reply.Status = rudy.StatusFailed
 		return reply, invalidResponse(resp, in.Incomplete.Reason)
-	case in.Status == "failed":
+	case reply.FinishReason == "failed":
 		reply.Status = rudy.StatusFailed
 		return reply, sourceError(failure(in.Error.Code), resp, in.Error.Code)
 	}
 	return reply, invalidResponse(resp, "")
 }
 
-// failure 對應 Responses 執行失敗的來源代碼。
+// failure 對應執行失敗的來源代碼。部分相容端點以 HTTP 狀態碼作為代碼。
 func failure(code string) rudy.ErrorKind {
+	if status, err := strconv.Atoi(code); err == nil && status >= 400 && status < 600 {
+		return retry.HTTP(status, "", "", "").Kind
+	}
 	switch {
 	case code == "rate_limit_exceeded":
 		return rudy.RateLimited
 	case code == "insufficient_quota" || code == "quota_exceeded":
 		return rudy.QuotaExceeded
-	case code == "invalid_prompt" || strings.Contains(code, "image") || strings.Contains(code, "policy"):
+	case code == "invalid_prompt" || code == "invalid_request_error" || code == "context_length_exceeded" || strings.Contains(code, "image") || strings.Contains(code, "policy"):
 		return rudy.InvalidRequest
 	}
 	return rudy.Unavailable

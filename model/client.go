@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/kywk/rudy"
@@ -77,7 +78,34 @@ func (c *Client) Generate(ctx context.Context, req Request) (Response, error) {
 	return response(reply), err
 }
 
-// Stream 送出一次串流推論，逐段呼叫 onEvent，結束後回傳重組的完整回覆。
+// Stream 送出一次串流推論，逐段呼叫 onEvent，結束後回傳重組的完整回覆，不自動重送。
+// onEvent 為 nil 時只重組結果。取得錯誤時仍須檢查 Status 與已收到的內容，
+// 未確認完成的工具參數可能不完整，不可執行。
 func (c *Client) Stream(ctx context.Context, req Request, onEvent EventFunc) (Response, error) {
-	return response(openai.NewReply(rudy.StatusNotSent)), rudy.UnsupportedCapability
+	reply := openai.NewReply(rudy.StatusNotSent)
+	in, err := c.prepare(req, rudy.CapabilityStreaming)
+	if err != nil {
+		return response(reply), err
+	}
+	var failed error
+	emit := func(ctx context.Context, event rudy.Event) error {
+		if onEvent == nil {
+			return nil
+		}
+		event.RequestID = req.RequestID
+		failed = onEvent(ctx, event)
+		return failed
+	}
+	err = c.policy.Do(ctx, retry.Inference, func(ctx context.Context) (err error) {
+		reply, err = c.api.Stream(ctx, c.policy, c.source.Protocol, in, emit)
+		return err
+	})
+	if reply.Status == rudy.StatusUnknown {
+		_, err = retry.LostResponse(rudy.TaskRecord{}, err)
+	}
+	if failed != nil {
+		// 錯誤分類會去除原始錯誤，回呼的錯誤須在分類後才合併。
+		err = errors.Join(failed, err)
+	}
+	return response(reply), err
 }

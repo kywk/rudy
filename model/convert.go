@@ -11,12 +11,12 @@ import (
 )
 
 // prepare 在取得憑證與連線前核對能力和輸入，再轉為協定層的請求。
-func (c *Client) prepare(req Request) (openai.Request, error) {
+// need 為呼叫方式本身需要的能力。
+func (c *Client) prepare(req Request, need ...rudy.Capability) (openai.Request, error) {
 	in := openai.Request{Model: c.source.Model, Instruction: req.Instruction, Input: req.Input.Text, Schema: req.OutputSchema}
 	if len(req.Metadata) != 0 {
 		return in, reject(rudy.UnsupportedCapability, "metadata is not supported")
 	}
-	var need []rudy.Capability
 	if len(req.OutputSchema) != 0 {
 		need = append(need, rudy.CapabilityJSONSchema)
 	}

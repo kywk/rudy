@@ -71,45 +71,54 @@ func (c *Client) Generate(ctx context.Context, protocol rudy.Protocol, req Reque
 		_, err := c.responses.New(ctx, responseParams(req), opts...)
 		return err
 	})
-	switch {
-	case resp == nil && !sent:
-		return NewReply(rudy.StatusNotSent), err
-	case resp != nil && rejected(resp.StatusCode):
-		return NewReply(rudy.StatusRejected), err
-	case err != nil:
-		return NewReply(rudy.StatusUnknown), err
+	if err != nil {
+		return NewReply(undelivered(sent, resp)), err
 	}
-	decode := decodeResponse
+	var reply Reply
 	if protocol == rudy.ChatCompletions {
-		decode = decodeChat
+		reply, err = decodeChat(body, resp)
+	} else {
+		reply, err = decodeResponse(body, resp, NewReply(rudy.StatusUnknown))
 	}
-	reply, err := decode(body, resp)
-	if err == nil && len(req.Schema) != 0 && reply.Refusal == "" && len(reply.ToolCalls) == 0 {
-		if !json.Valid([]byte(reply.Text)) {
-			return reply, invalidResponse(resp, "")
-		}
-		reply.Data = json.RawMessage(reply.Text)
+	if err == nil {
+		err = reply.structure(req, resp)
 	}
 	return reply, err
 }
 
-// call 取回原始本文，不採用 SDK 的寬鬆解析。只要收到狀態碼，
-// 即使錯誤本文不是 JSON 或讀取中斷，仍依狀態碼分類。
+// undelivered 依送件證據決定沒有取得回覆時的狀態。
+func undelivered(sent bool, resp *http.Response) rudy.Status {
+	switch {
+	case resp == nil && !sent:
+		return rudy.StatusNotSent
+	case resp != nil && rejected(resp.StatusCode):
+		return rudy.StatusRejected
+	}
+	return rudy.StatusUnknown
+}
+
+// call 取回原始本文，不採用 SDK 的寬鬆解析。
 func call(ctx context.Context, send func(...option.RequestOption) error) (body []byte, resp *http.Response, err error) {
 	err = send(option.WithResponseBodyInto(&body), option.WithResponseInto(&resp))
+	return body, resp, requestError(ctx, resp, err)
+}
+
+// requestError 分類請求錯誤。只要收到狀態碼，即使錯誤本文不是 JSON
+// 或讀取中斷，仍依狀態碼分類。
+func requestError(ctx context.Context, resp *http.Response, err error) error {
 	switch {
 	case resp != nil && rejected(resp.StatusCode):
 	case err != nil && ctx.Err() != nil:
-		return nil, resp, ctx.Err()
+		return interrupted(ctx)
 	case resp == nil || resp.StatusCode/100 == 2:
-		return body, resp, err
+		return err
 	}
 	var code string
 	var detail *sdk.Error
 	if errors.As(err, &detail) {
 		code = detail.Code
 	}
-	return nil, resp, retry.HTTP(resp.StatusCode, code, resp.Header.Get("X-Request-Id"), resp.Header.Get("Retry-After"))
+	return retry.HTTP(resp.StatusCode, code, resp.Header.Get("X-Request-Id"), resp.Header.Get("Retry-After"))
 }
 
 // rejected 只列可確認來源未執行的狀態碼，其餘一律視為結果不明。
