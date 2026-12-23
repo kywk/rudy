@@ -1,9 +1,10 @@
 # Rudy 文件導覽
 
-第一次接手請讀[P0 驗收與下一批交接](tracking/handoff/start.md)。開發進度以[任務卡](tracking/tasks.md)為準。
+第一次接手請讀[P1 驗收與下一批交接](tracking/handoff/start.md)。開發進度以[任務卡](tracking/tasks.md)為準。
 
 | 要解決的問題 | 讀取順序 |
 | --- | --- |
+| P1 提供哪些功能、如何驗收？ | [共用基礎與重播](tracking/p1.md) → [消費端範例](../examples/contract/consumer.go) → [下一批交接](tracking/handoff/start.md) |
 | P0 取得哪些實測結果？ | [三庫基準](tracking/p0/baseline.md) → [相依選型](tracking/p0/toolchain.md) → [Corgi 差異](tracking/p0/corgi.md) → [SDK 來源](tracking/p0/sdk-source.md) → [Bloodhound 重播](tracking/p0/bloodhound.md) |
 | Rudy 提供什麼、誰負責哪些決策？ | [產品規格](requirements/spec.md) → [領域詞彙](../GLOSSARY.md) → [架構總覽](architecture/overview.md) |
 | 某一題最後怎麼決定？ | [Q1～Q48 決策追蹤](requirements/decisions.md) → [ADR 索引](../README.md#設計決策) |

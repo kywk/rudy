@@ -21,6 +21,15 @@
 
 Rudy 預設驗證 TLS 憑證。消費端可按部署需求設定自訂 CA、mTLS 用戶端憑證、HTTP 或 HTTPS 代理伺服器、自訂 HTTP 標頭與企業 API Key 標頭，亦可注入 Go Transport。使用代理伺服器或自訂傳輸時，仍須遵守目的地限制與憑證保護規則。
 
+### P1 傳輸使用方式
+
+管道套件對選定的來源呼叫 `transport.New(source)`。建立用戶端時只檢查設定，發出請求時才解析目的地及代理。所有 DNS 回覆均須符合政策，實際撥號或代理的 CONNECT 使用已核對的數字位址，TLS 仍核對原主機名。換來源時重建用戶端。
+
+- `Network.Allowlist` 接受主機名稱、IP 或 CIDR。對內網 HTTP，另用 `PrivateHTTPEndpoints` 逐一列出完整端點，核准範圍含該基底路徑下的請求。代理也要核准，且須支援 CONNECT。
+- `Runtime.RootCAs` 與 `Runtime.ClientCertificate` 用於 TLS。只向來源提供用戶端憑證。非機密標頭放在 `Network.Headers`，預設使用 Bearer 認證，企業金鑰可指定 `APIKeyHeader`。
+- `Runtime.Transport` 限用 `*http.Transport` 作為設定範本。採用壓縮開關、讀寫緩衝區、回應標頭大小與逾時、Expect-Continue 等待設定。撥號、代理和 TLS 由 Rudy 控制，其他 RoundTripper 會在驗證時被拒。
+- 現階段拒絕重新導向。為避免底層透明重送，每次請求使用獨立的 HTTP/1.1 連線。這會增加新連線與 TLS 握手成本。
+
 ## 逾時與期限
 
 | 計時範圍 | 預設值 |
@@ -49,6 +58,12 @@ Rudy 預設驗證 TLS 憑證。消費端可按部署需求設定自訂 CA、mTLS
 | 驗證失敗、身分驗證失敗、授權遭拒 | 不自動重試 |
 
 符合條件的唯讀操作，預設最多額外重試兩次，連同首次請求共三次。重試採指數退避並加入隨機延遲，遵守 `Retry-After` 與呼叫的整體期限。若剩餘時間不足以等到允許重試的時點，就停止重試。消費端可調整重試次數或完全停用。
+
+### 管道如何套用期限
+
+用來源的 `Timeouts` 和 `MaxReadRetries` 建立 `retry.Policy`，再以 `Do` 包住一次完整操作。傳入操作種類，由回呼依收到的 context 做單次請求、讀取並關閉本文。回呼可用 `retry.HTTP` 轉換狀態碼、來源代碼、追蹤識別碼與 Retry-After。SDK 內建的重試須另外關閉。
+
+串流以 `StreamContext` 計算閒置，收到資料時呼叫回傳的活動函式，結束時呼叫停止函式。從 `context.Cause` 辨識閒置逾時。用原呼叫端 context 建立 `WaitContext`，等待期間可用 `retry.Wait` 中斷本機輪詢。已知送出、未收到回應時才使用 `retry.LostResponse`，並保留回傳的結果與錯誤。
 
 ## 錯誤分類
 

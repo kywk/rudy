@@ -1,6 +1,18 @@
 # 消費端呼叫契約
 
-本文件記錄第一版已確認的行為。操作名稱用來說明職責，Go 型別與函式簽章尚未定案。用語見[領域詞彙](../GLOSSARY.md)。
+本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。管道實作與統一執行入口依[任務卡](tracking/tasks.md)分批交付。用語見[領域詞彙](../GLOSSARY.md)。
+
+## Go 呼叫邊界
+
+消費端只需匯入 `github.com/kywk/rudy`。可先用 `source.Validate()` 在本機檢查選定的來源，再將它交給實作下列介面的執行器。完整的[消費端範例](../examples/contract/consumer.go)可從外部模組編譯。
+
+```go
+type Runner interface {
+    Run(context.Context, Source, Request, RunOptions) (Result, error)
+}
+```
+
+`RunOptions.OnTask` 在等待前同步保存 `TaskRecord`，`OnEvent` 接收可能含業務內容的串流事件。兩者回傳錯誤都不代表遠端已停止。只將去敏後的 `Observation` 交給觀測器。取得錯誤時仍要讀取 `Result.Status` 和已知的任務紀錄，用 `errors.Is(err, rudy.UnknownOutcome)` 辨識未知受理，透過 `errors.As` 取得 `*rudy.Error` 的來源資訊。
 
 ## 選擇呼叫介面
 
@@ -66,7 +78,21 @@ Rudy 定義共用的來源設定結構、欄位語意及驗證規則。消費端
 | 直連 Agent | 已核准的 A2A 端點 |
 | 透過 Corgi 委派 | Gateway 位址、Project、發布別名 |
 
-來源設定可以包含憑證參照。消費端可注入憑證解析器，Rudy 在需要向來源發出請求時才取得憑證。第一版提供環境變數與記憶體兩種預設實作，憑證的保存與管理由消費端負責。
+來源設定可以包含憑證參照。消費端可注入憑證解析器，Rudy 在需要向來源發出請求時才取得憑證。用 `rudy.EnvResolver{}` 將 `CredentialRef` 當作環境變數名稱，或注入唯讀的 `rudy.MemoryResolver`。也能自訂 `Resolve(context.Context, string) (string, error)`。憑證的保存與管理由消費端負責。
+
+```go
+source := rudy.Source{
+    ID: "summary", Version: "1", Kind: rudy.SourceModel,
+    Endpoint: "https://model.example.com/v1", Protocol: rudy.Responses,
+    Model: "sample", CredentialRef: "MODEL_API_KEY",
+}
+if err := source.Validate(); err != nil {
+    return err
+}
+source.Runtime.Credentials = rudy.EnvResolver{}
+```
+
+`Runtime` 不參與 JSON 序列化。設定中的來源 ID 與版本都要提供，載入後再注入程序內的解析器、憑證與觀測器。模型需指定模型名稱與協定。直連 Agent 可在名片核對後決定協定。Corgi 需要發布別名，另擇一指定既有專案或母專案與外部專案識別碼。
 
 企業內網、代理伺服器、自訂憑證及傳輸設定均適用[連線與執行規則](operations.md)。通過設定格式驗證後，實際連線時仍須核對目的地。
 
