@@ -4,13 +4,23 @@ package agent
 
 import (
 	"context"
+	"slices"
+	"sync/atomic"
 
 	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/a2a"
+	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/transport"
 )
 
 // Client 綁定單一 Agent 來源，可並行使用。
 type Client struct {
-	source rudy.Source
+	source  rudy.Source
+	policy  retry.Policy
+	api     *a2a.Client
+	cards   *a2a.Cards
+	cardErr error                    // 名片位址未核准，僅在需要名片時回報。
+	card    atomic.Pointer[a2a.Card] // 最近一次核對成功的名片。
 }
 
 // Card 是已依來源設定核對的名片摘要。能力宣告不授予權限。
@@ -33,20 +43,61 @@ type CardTrust struct {
 }
 
 // New 只檢查設定，不連線、不取得憑證。來源種類不是 Agent 時回報 InvalidConfig。
-func New(source rudy.Source) (*Client, error) { return nil, rudy.UnsupportedCapability }
+// 名片位址未核准時，由需要名片的操作回報 EndpointDenied。
+func New(source rudy.Source) (*Client, error) {
+	if source.Kind != rudy.SourceAgent {
+		return nil, rudy.InvalidConfig
+	}
+	client, err := transport.New(source)
+	if err != nil {
+		return nil, err
+	}
+	if source.CardTrust.SigningKeyRef != "" && source.Runtime.Credentials == nil {
+		return nil, rudy.InvalidConfig
+	}
+	api, err := a2a.New(source.Endpoint, client)
+	if err != nil {
+		return nil, err
+	}
+	c := &Client{source: source, policy: retry.Policy{Timeouts: source.Timeouts, MaxReadRetries: source.MaxReadRetries}, api: api}
+	// 名片與 A2A 端點各用一個用戶端，內網 HTTP 的核准範圍才不會互通。
+	location := source
+	location.Endpoint, location.CardTrust = a2a.CardURL(source), rudy.CardTrust{}
+	if client, c.cardErr = transport.New(location); c.cardErr == nil {
+		c.cards = a2a.NewCards(source, client)
+	}
+	return c, nil
+}
 
 // CheckConnection 重新取得並核對名片，不送件。
-func (c *Client) CheckConnection(ctx context.Context) error { return rudy.UnsupportedCapability }
+func (c *Client) CheckConnection(ctx context.Context) error {
+	_, err := c.fetchCard(ctx)
+	return err
+}
 
 // Discover 重新取得並核對名片，不送件。
 func (c *Client) Discover(ctx context.Context) (Card, error) {
-	return Card{}, rudy.UnsupportedCapability
+	card, err := c.fetchCard(ctx)
+	if err != nil {
+		return Card{}, err
+	}
+	return Card{Name: card.Name, Version: card.Version, Protocol: card.Protocol, Tenant: card.Tenant, Streaming: card.Streaming,
+		InputModes: slices.Clone(card.InputModes), Trust: CardTrust{Signed: card.Signed, Digest: card.Digest}, Raw: slices.Clone(card.Raw)}, nil
 }
 
 // Send 送出一次工作並取得首次回覆，不等待任務完成，也不自動重送。
 // Agent 立即回覆時 Task 為 nil。受理任務或結果不明時，呼叫端須先保存 Task。
 func (c *Client) Send(ctx context.Context, req rudy.Request) (rudy.Result, error) {
-	return rudy.Result{}, rudy.UnsupportedCapability
+	result := a2a.NewResult(rudy.StatusNotSent)
+	target, err := c.prepare(ctx, req)
+	if err != nil {
+		return result, err
+	}
+	err = c.policy.Do(ctx, retry.Send, func(ctx context.Context) (err error) {
+		result, err = c.api.Send(ctx, target.Protocol, target.Tenant, req)
+		return err
+	})
+	return c.settle(result, err, target, req)
 }
 
 // Get 依紀錄查詢原任務一次。失敗時保留紀錄中已確認的狀態。
