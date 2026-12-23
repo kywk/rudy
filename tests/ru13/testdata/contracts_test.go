@@ -1,11 +1,12 @@
 package source_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -64,12 +65,69 @@ func TestSendRetryAfter(t *testing.T) {
 	if posts.Load() != 1 || !errors.As(err, &problem) || problem.Status != http.StatusTooManyRequests {
 		t.Fatalf("預期只送一次並取得 429，POST=%d err=%v", posts.Load(), err)
 	}
-	// 舊版沒有此公開欄位，讓它在此明確失敗，仍可執行其他反例。
-	field := reflect.ValueOf(problem).Elem().FieldByName("RetryAfter")
-	if !field.IsValid() || !field.CanInterface() {
-		t.Fatal("ProblemDetail 缺少公開的 RetryAfter")
+	if problem.RetryAfter != 10*time.Second {
+		t.Fatalf("Retry-After 應為 10 秒，取得 %v", problem.RetryAfter)
 	}
-	if got := field.Interface(); got != 10*time.Second && got != "10" {
-		t.Fatalf("Retry-After 應為 10 秒，取得 %v", got)
+}
+
+// 送新件前需要可用狀態，介面與業務契約也不可在解析時遺失。
+func TestAgentFields(t *testing.T) {
+	client, _ := syntheticGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != agentPath {
+			t.Errorf("非預期請求 %s", r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"alias":"notes","kind":"managed","status":"paused","a2aHttpUrl":"h","a2aJsonRpcUrl":"j",
+			"businessContractSchema":{"const":9007199254740993},"resources":[{"kind":"skill","slug":"s","name":"S","revision":3}]}`)
+	})
+	a, err := client.GetAgent(t.Context(), "p", "notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Kind != "managed" || a.Status != "paused" || a.A2AHTTPURL != "h" || a.A2AJSONRPCURL != "j" ||
+		string(a.BusinessContractSchema) != `{"const":9007199254740993}` ||
+		len(a.Resources) != 1 || a.Resources[0] != (corgi.AgentResource{Kind: "skill", Slug: "s", Name: "S", Revision: 3}) {
+		t.Fatalf("探索欄位遺失：%+v", a)
+	}
+}
+
+// 回條摘要對應成果的原始位元組，三條路徑都不可改變數值。
+func TestOutputBytes(t *testing.T) {
+	const data = `{"quantity":9007199254740993}`
+	const task = `{"id":"job","artifacts":[{"parts":[{"data":` + data + `}]}]}`
+	client, agent := syntheticGateway(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case agentPath + "/http/v1/tasks/job":
+			_, _ = io.WriteString(w, task)
+		case agentPath + "/http/v1/message:send":
+			_, _ = io.WriteString(w, `{"task":`+task+`}`)
+		case agentPath + "/http/v1/message:stream":
+			_, _ = io.WriteString(w, "data: {\"task\":"+task+"}\n\n")
+		default:
+			t.Errorf("非預期請求 %s", r.URL.Path)
+		}
+	})
+	body := corgi.Object{"message": corgi.Object{"messageId": "m1"}}
+	for name, call := range map[string]func() (corgi.Object, error){
+		"send": func() (corgi.Object, error) { return client.SendMessage(t.Context(), agent, body) },
+		"get":  func() (corgi.Object, error) { return client.GetTask(t.Context(), agent, "job") },
+		"stream": func() (corgi.Object, error) {
+			stream, err := client.StreamMessage(t.Context(), agent, body)
+			if err != nil {
+				return nil, err
+			}
+			defer stream.Close()
+			return stream.Next()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result, err := call()
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(result)
+			if err != nil || !bytes.Contains(raw, []byte(data)) {
+				t.Errorf("成果數值改變：%s", raw)
+			}
+		})
 	}
 }
