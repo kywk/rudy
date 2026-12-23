@@ -1,0 +1,158 @@
+// Package transport 建立綁定單一來源的 HTTP 用戶端。
+package transport
+
+import (
+	"context"
+	"crypto/tls"
+	"net"
+	"net/http"
+	"net/url"
+	"path"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/transport/policy"
+)
+
+type client struct {
+	endpoint, proxy *url.URL
+	allow           []string
+	headers         http.Header
+	ref, key        string
+	resolver        rudy.CredentialResolver
+	base            *http.Transport
+	timeout         time.Duration
+}
+
+// New 不查 DNS 或讀取憑證。跨來源操作必須另建用戶端。
+func New(s rudy.Source) (*http.Client, error) {
+	if err := s.Validate(); err != nil {
+		return nil, err
+	}
+	c := &client{endpoint: policy.URL(s.Endpoint), proxy: policy.URL(s.Network.ProxyURL),
+		allow: slices.Clone(s.Network.Allowlist), headers: s.Network.Headers.Clone(),
+		ref: s.CredentialRef, key: s.APIKeyHeader, resolver: s.Runtime.Credentials, timeout: s.Timeouts.Connect}
+	if c.timeout == 0 {
+		c.timeout = 10 * time.Second
+	}
+	if c.ref != "" && c.resolver == nil {
+		return nil, rudy.InvalidConfig
+	}
+
+	// 僅取用不改變路由、TLS 信任或重送行為的欄位。禁止 HTTP/2 自動重試及重用失效連線。
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	c.base = &http.Transport{Protocols: protocols, DisableKeepAlives: true, TLSHandshakeTimeout: c.timeout,
+		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: s.Runtime.RootCAs, ServerName: c.endpoint.Hostname()}}
+	if cert := s.Runtime.ClientCertificate; cert != nil {
+		c.base.TLSClientConfig.Certificates = []tls.Certificate{*cert}
+	}
+	if t, ok := s.Runtime.Transport.(*http.Transport); ok {
+		c.base.DisableCompression = t.DisableCompression
+		c.base.MaxResponseHeaderBytes = t.MaxResponseHeaderBytes
+		c.base.ResponseHeaderTimeout = t.ResponseHeaderTimeout
+		c.base.ExpectContinueTimeout = t.ExpectContinueTimeout
+		c.base.ReadBufferSize = t.ReadBufferSize
+		c.base.WriteBufferSize = t.WriteBufferSize
+	}
+	return &http.Client{Transport: c, CheckRedirect: func(*http.Request, []*http.Request) error { return rudy.EndpointDenied }}, nil
+}
+
+// HTTP 例外僅涵蓋核准的基底路徑及其子路徑。
+func (c *client) permits(req *http.Request) bool {
+	u := req.URL
+	if u == nil || u.Scheme != c.endpoint.Scheme || u.Host != c.endpoint.Host || u.User != nil || u.Opaque != "" ||
+		req.Host != "" && req.Host != u.Host || req.Method == http.MethodConnect {
+		return false
+	}
+	if u.Scheme == "https" {
+		return true
+	}
+	if strings.ContainsAny(u.Path, "%\\") {
+		return false
+	}
+	base := path.Clean("/" + c.endpoint.Path)
+	target := path.Clean("/" + u.Path)
+	return base == "/" || target == base || strings.HasPrefix(target, base+"/")
+}
+
+func (c *client) RoundTrip(req *http.Request) (*http.Response, error) {
+	handedOff := false
+	defer func() {
+		if !handedOff && req.Body != nil {
+			req.Body.Close()
+		}
+	}()
+	if !c.permits(req) {
+		return nil, rudy.EndpointDenied
+	}
+
+	ctx, cancel := context.WithTimeout(req.Context(), c.timeout)
+	defer cancel()
+	target, err := resolve(ctx, c.endpoint, c.allow)
+	if err != nil {
+		return nil, err
+	}
+	var proxy string
+	if c.proxy != nil {
+		proxy, err = resolve(ctx, c.proxy, c.allow)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	r := req.Clone(req.Context())
+	r.GetBody = nil
+	if r.Header == nil {
+		r.Header = make(http.Header)
+	}
+	for k, v := range c.headers {
+		r.Header[http.CanonicalHeaderKey(k)] = slices.Clone(v)
+	}
+	if c.ref != "" {
+		value, err := c.resolver.Resolve(ctx, c.ref)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil || strings.TrimSpace(value) == "" || !policy.Value(value) {
+			return nil, rudy.AuthenticationFailed
+		}
+		if c.key == "" {
+			r.Header.Set("Authorization", "Bearer "+value)
+		} else {
+			r.Header.Set(c.key, value)
+		}
+	}
+	tr := c.base.Clone()
+	dial := func(context.Context, string, string) (net.Conn, error) {
+		conn, err := c.dial(ctx, target, proxy)
+		if err != nil || c.endpoint.Scheme == "http" {
+			return conn, err
+		}
+		secure := tls.Client(conn, tr.TLSClientConfig)
+		if err := secure.HandshakeContext(ctx); err != nil {
+			conn.Close()
+			return nil, err
+		}
+		return secure, nil
+	}
+	tr.DialContext = dial
+	tr.DialTLSContext = dial
+	handedOff = true
+	resp, err := tr.RoundTrip(r)
+	if err != nil {
+		if req.Context().Err() != nil {
+			return nil, req.Context().Err()
+		}
+		return nil, err
+	}
+	switch resp.StatusCode {
+	case 301, 302, 303, 307, 308:
+		resp.Body.Close()
+		return nil, rudy.EndpointDenied
+	}
+	resp.Request = req
+	return resp, nil
+}

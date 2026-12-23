@@ -1,0 +1,171 @@
+package transport
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/transport/policy"
+)
+
+func source(endpoint string) rudy.Source {
+	return rudy.Source{ID: "test", Version: "1", Kind: rudy.SourceAgent, Endpoint: endpoint}
+}
+
+func TestAddressPolicy(t *testing.T) {
+	u := policy.URL("https://agent.invalid")
+	public := netip.MustParseAddr("8.8.8.8")
+	private := netip.MustParseAddr("10.1.2.3")
+	if addr, err := pinned(u, []netip.Addr{public}, nil); err != nil || addr != "8.8.8.8:443" {
+		t.Fatal(addr, err)
+	}
+	if _, err := pinned(u, []netip.Addr{public, private}, nil); !errors.Is(err, rudy.EndpointDenied) {
+		t.Fatal(err)
+	}
+	for _, entry := range []string{"agent.invalid", "10.1.2.3", "10.0.0.0/8"} {
+		if _, err := pinned(u, []netip.Addr{private}, []string{entry}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, ip := range []string{"::ffff:169.254.169.254", "fd00:ec2::254", "100.100.100.200", "224.0.0.1", "::", "fe80::1"} {
+		if policy.Address(u, netip.MustParseAddr(ip), []string{"agent.invalid"}) {
+			t.Fatal(ip)
+		}
+	}
+}
+
+type counter struct{ calls atomic.Int32 }
+
+func (c *counter) Resolve(context.Context, string) (string, error) {
+	c.calls.Add(1)
+	return "synthetic", nil
+}
+
+func TestPrivateHTTPPath(t *testing.T) {
+	s := source("http://127.0.0.1/api")
+	s.Network.PrivateHTTPEndpoints = []string{s.Endpoint}
+	cl, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{"http://127.0.0.1/api2", s.Endpoint + "/%2e%2e/admin"} {
+		if _, err := cl.Get(raw); !errors.Is(err, rudy.EndpointDenied) {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestNoReplayOrRedirect(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Header.Get("Authorization") != "Bearer synthetic" {
+			t.Error("missing credential")
+		}
+		if r.Method == "GET" {
+			http.Redirect(w, r, "/other", 307)
+			return
+		}
+		io.Copy(io.Discard, r.Body)
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		conn.Close()
+	}))
+	defer server.Close()
+	s := source(server.URL)
+	resolver := new(counter)
+	s.CredentialRef, s.Runtime.Credentials = "ref", resolver
+	if _, err := New(s); !errors.Is(err, rudy.EndpointDenied) {
+		t.Fatal(err)
+	}
+	s.Network.PrivateHTTPEndpoints = []string{server.URL}
+	client, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Get("https://other.invalid"); !errors.Is(err, rudy.EndpointDenied) || resolver.calls.Load() != 0 {
+		t.Fatal("unexpected credential lookup")
+	}
+	if _, err := client.Get(server.URL); !errors.Is(err, rudy.EndpointDenied) {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest("POST", server.URL, strings.NewReader("sample"))
+	req.Header.Set("Idempotency-Key", "test")
+	if _, err := client.Do(req); err == nil || calls.Load() != 2 {
+		t.Fatal("unexpected replay or response")
+	}
+}
+
+func TestProxyTLS(t *testing.T) {
+	dest := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Enterprise") != "sample" || r.Header.Get("X-Site") != "test" || r.Header.Get("Accept-Encoding") != "" {
+			t.Error("headers")
+		}
+	}))
+	dest.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert}
+	dest.StartTLS()
+	defer dest.Close()
+	proxy := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "CONNECT" || r.Host != dest.Listener.Addr().String() || r.Header.Get("X-Enterprise") != "" || r.Header.Get("X-Site") != "" {
+			t.Error("unsafe CONNECT")
+			return
+		}
+		upstream, err := net.Dial("tcp", r.Host)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer upstream.Close()
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		io.WriteString(conn, "HTTP/1.1 200 OK\r\n\r\n")
+		go io.Copy(upstream, conn)
+		io.Copy(conn, upstream)
+	}))
+	defer proxy.Close()
+	s := source(dest.URL)
+	s.Network.ProxyURL = proxy.URL
+	s.Network.Allowlist = []string{"127.0.0.1"}
+	s.Network.Headers = http.Header{"X-Site": {"test"}}
+	s.APIKeyHeader, s.CredentialRef = "X-Enterprise", "ref"
+	s.Runtime.Credentials = rudy.MemoryResolver{"ref": "sample"}
+	s.Runtime.Transport = &http.Transport{DisableCompression: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+	s.Runtime.ClientCertificate = &dest.TLS.Certificates[0]
+	s.Runtime.RootCAs = x509.NewCertPool()
+	cl, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cl.Get(s.Endpoint); err == nil {
+		t.Fatal("accepted untrusted certificate")
+	}
+	s.Runtime.RootCAs = x509.NewCertPool()
+	s.Runtime.RootCAs.AddCert(dest.Certificate())
+	s.Runtime.RootCAs.AddCert(proxy.Certificate())
+	cl, err = New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := cl.Get(s.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+}
