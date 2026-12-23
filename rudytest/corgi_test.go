@@ -3,6 +3,7 @@ package rudytest_test
 import (
 	"encoding/base64"
 	"net/http"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -171,5 +172,26 @@ func TestCorgiSubprojects(t *testing.T) {
 	c.do("GET", target+"/http/v1/tasks/task-1", "", nil, 404)
 	if got := server.Subprojects(); len(got) != 2 || got[0] != (rudytest.Subproject{ProjectID: "project-2", ExternalProjectID: "ws-1", Name: "工作區"}) {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// failingTB 只攔截失敗，其餘沿用原測試。
+type failingTB struct {
+	testing.TB
+	failures int
+}
+
+func (f *failingTB) Helper()      {}
+func (f *failingTB) Fatal(...any) { f.failures++; runtime.Goexit() }
+
+func TestCorgiRejectsUnsupportedReplies(t *testing.T) {
+	tb := &failingTB{TB: t}
+	corgi := rudytest.NewCorgi(tb)
+	for i, reply := range []rudytest.TaskReply{{Message: "不支援"}, {Data: []byte("{")}} {
+		done := make(chan struct{})
+		go func() { defer close(done); corgi.Reply(rudytest.CorgiReply{TaskReply: reply}) }()
+		if <-done; tb.failures != i+1 {
+			t.Errorf("accepted %+v", reply)
+		}
 	}
 }
