@@ -18,7 +18,7 @@ A01 的四項候選已在同一份[相依清單](../../../tests/p0/toolchain/tes
 - **A05、A07 模型**　[模型探針](../../../tests/p0/toolchain/testdata/core_test.go)注入自訂 `http.Client`。Chat Completions 持續回 429 時預設共送 3 次。加上 `option.WithMaxRetries(0)` 後只送 1 次，Responses 的 503 也只送 1 次。用 `openai.NewChatCompletionService` 與 `responses.NewResponseService` 避免 `NewClient` 自動載入環境憑證與標頭。兩條路徑各保留單一 `/deploy/v1/` 前綴，取得文字、用量與本例逐位元組相符的 `RawJSON()`。
 - **A05、A09 外部 Agent**　[繫結探針](../../../tests/p0/toolchain/testdata/a2a_test.go)驗證協定版本 1.0，關閉預設傳輸，分別以 `WithRESTTransport`、`WithJSONRPCTransport` 注入替身。HTTP+JSON 與 JSON-RPC 均辨識立即訊息及任務，503 各送 1 次。兩者把 `{"z":1.00, "a":2}` 解析成資料後再用 JSON 編碼都得到 `{"a":2,"z":1}`。須在轉型前保留待核對的成果原件，不可從解析後的物件重建。
 - **串流中斷**　[傳輸替身](../../../tests/p0/toolchain/testdata/transport_test.go)在一個 SSE 事件後注入 `io.ErrUnexpectedEOF`。兩種模型 API 均先讀到文字片段再取得錯誤。兩種 Agent 繫結均先取得任務編號再取得錯誤。每案各送 1 次，後續處置依原任務查件。
-- **結構與觀測**　記憶體內 Schema 接受含必填欄位的物件並拒絕缺欄物件。OpenTelemetry noop tracer 可從回傳的 context 取得同一個 span，未啟用記錄。
+- **結構與觀測**　記憶體內 Schema 接受含必填欄位的物件並拒絕缺欄物件。OpenTelemetry noop tracer 保留父層的 SpanContext，未啟用記錄。
 
 ## 重播
 

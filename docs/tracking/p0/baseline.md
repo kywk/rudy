@@ -10,6 +10,8 @@
 
 Corgi Gateway 模組 `github.com/whippet/corgi` 宣告 Go 1.26.0、toolchain go1.27.5。獨立 SDK `github.com/whippet/corgi/sdks/go` 宣告 Go 1.23，提交子樹 `51c592dae3144abf7e0edc851831dfa240321d9e`。工作樹另改動 OpenAPI、資料面及三語 SDK，含 `nodeId` 改為 `agentId`。不可將這些變動或 Git 樹識別碼當作已發布版本或 Go 模組校驗碼。
 
+收尾抽查時，Bloodhound 維持乾淨，Corgi 的 HEAD 未變，但工作樹已有 184 修改、87 刪除、92 未追蹤。這是並行開發中的觀察值。RU-13 開始前重新盤點，P0 僅以表列提交驗證。
+
 ## 隔離與重播
 
 在 macOS arm64 使用 `pwd -P`、`git status -sb -uall`、`git worktree list --porcelain`、`git rev-parse HEAD`、`git remote`、`git diff --stat` 及 `git diff --cached --stat` 盤點。工作樹均在 `~/workspace/worktrees/rudy/` 下。第一波由 `ru-01` 合回 `p0`（feature/p0），第二波由 `ru-02`、`ru-03`、`ru-04` 共用該提交，各自寫入專屬檔案，由整合者在 `checks` 分批提交。Go 1.26 升級另用 `go126` 工作樹，RU-02 只寫工具鏈樣本與選型紀錄，PM 負責根目錄、共用文件、跨庫重播與整合。

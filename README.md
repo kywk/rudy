@@ -2,9 +2,9 @@
 
 Rudy 是供消費端專案共用的 Go 函式庫，讓各專案用一致的方式呼叫模型或委派任務給 Agent。消費端決定每次使用哪個來源，Rudy 負責執行呼叫。
 
-**設計訪談已完成，下一步是 P0。** Q1～Q48 已定案，目前交付規格、架構與開發計畫，尚未實作或發布 SDK。
+**P0 已完成，下一步是 RU-05 公開契約。** 已建立 Go 1.26 模組與可重播的技術基準。下列介面仍在規劃，尚無可用的 `Run` 或已發布版本。
 
-從[開工交接與 PM 提示詞](docs/tracking/handoff/start.md)開始。查看[文件導覽](docs/README.md)、[決策追蹤](docs/requirements/decisions.md)、[任務卡](docs/tracking/tasks.md)及[驗收矩陣](docs/requirements/acceptance.md)。
+從[P0 驗收與下一批交接](docs/tracking/handoff/start.md)開始。查看[文件導覽](docs/README.md)、[決策追蹤](docs/requirements/decisions.md)、[任務卡](docs/tracking/tasks.md)及[驗收矩陣](docs/requirements/acceptance.md)。
 
 ## 第一版範圍
 
