@@ -89,7 +89,7 @@ func (c *Client) Discover(ctx context.Context) (Card, error) {
 // Agent 立即回覆時 Task 為 nil。受理任務或結果不明時，呼叫端須先保存 Task。
 func (c *Client) Send(ctx context.Context, req rudy.Request) (rudy.Result, error) {
 	result := a2a.NewResult(rudy.StatusNotSent)
-	target, err := c.prepare(ctx, req)
+	target, err := c.prepare(ctx, req, false)
 	if err != nil {
 		return result, err
 	}
@@ -124,8 +124,8 @@ func (c *Client) Wait(ctx context.Context, record rudy.TaskRecord) (rudy.Result,
 		if err != nil || result.Status != rudy.StatusAccepted {
 			return result, err
 		}
-		if state, _ := a2a.State(result); a2a.NeedsAction(state) {
-			return result, &rudy.Error{Kind: rudy.UnsupportedCapability, SourceCode: state, Reason: "task requires caller action"}
+		if err := needsAction(result); err != nil {
+			return result, err
 		}
 		if err := retry.Wait(ctx, delay); err != nil {
 			return result, err
@@ -169,10 +169,25 @@ func (c *Client) Recover(ctx context.Context, record rudy.TaskRecord) (rudy.Resu
 // Stream 送出一次工作並訂閱事件，直到任務結束。名片未宣告串流時不送件。
 // OnTask 在首次取得任務識別碼時、任何 OnEvent 之前呼叫一次。
 func (c *Client) Stream(ctx context.Context, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
-	return rudy.Result{Status: rudy.StatusNotSent}, rudy.UnsupportedCapability
+	if !opts.RemoteDeadline.IsZero() {
+		return a2a.NewResult(rudy.StatusNotSent), &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "remote deadline is not supported"}
+	}
+	live, cancel := c.policy.WaitContext(ctx)
+	defer cancel()
+	target, err := c.prepare(live, req, true)
+	if err != nil {
+		return a2a.NewResult(rudy.StatusNotSent), err
+	}
+	return c.stream(ctx, live, target, req, opts)
 }
 
 // Subscribe 重新訂閱原任務的事件，不送件。
 func (c *Client) Subscribe(ctx context.Context, record rudy.TaskRecord, onEvent func(context.Context, rudy.Event) error) (rudy.Result, error) {
-	return rudy.Result{}, rudy.UnsupportedCapability
+	target, err := c.checkTask(record)
+	if err != nil {
+		return keep(record), err
+	}
+	live, cancel := c.policy.WaitContext(ctx)
+	defer cancel()
+	return c.subscribe(ctx, live, target, record, onEvent)
 }

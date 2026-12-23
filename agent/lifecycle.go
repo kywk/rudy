@@ -54,6 +54,15 @@ func adopt(record rudy.TaskRecord, result rudy.Result) rudy.Result {
 	return result
 }
 
+// needsAction 說明停在需要輸入或授權的任務，繼續等待不會有進展。
+func needsAction(result rudy.Result) error {
+	state, _ := a2a.State(result)
+	if !a2a.NeedsAction(state) {
+		return nil
+	}
+	return &rudy.Error{Kind: rudy.UnsupportedCapability, SourceCode: state, Reason: "task requires caller action"}
+}
+
 func (c *Client) query(ctx context.Context, target rudy.Target, record rudy.TaskRecord) (rudy.Result, error) {
 	var reply rudy.Result
 	var status rudy.Status

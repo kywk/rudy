@@ -100,25 +100,9 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	result.TaskID, result.Status = in.ID, rudy.StatusAccepted
 
 	valid := absent(in.Metadata) || json.Unmarshal(in.Metadata, &result.Metadata) == nil
-	var status struct {
-		State   json.RawMessage `json:"state"`
-		Message json.RawMessage `json:"message"`
-	}
+	var status taskStatus
 	valid = json.Unmarshal(in.Status, &status) == nil && valid
-	var state *string
-	if json.Unmarshal(status.State, &state) == nil && state != nil {
-		if result.Metadata == nil {
-			result.Metadata = make(map[string]json.RawMessage)
-		}
-		result.Metadata["a2a.state"] = status.State
-		if known, ok := states[sdk.TaskState(*state)]; ok {
-			result.Status = known
-		} else {
-			valid = false
-		}
-	} else {
-		valid = false
-	}
+	valid = status.apply(&result) && valid
 
 	var artifacts []struct {
 		Parts []part `json:"parts"`
@@ -135,14 +119,46 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	}
 	if len(artifacts) != 0 {
 		result.Text, result.Data = out.text(), out.structured()
-	} else if !absent(status.Message) {
-		var message struct {
-			Parts []part `json:"parts"`
-		}
-		valid = json.Unmarshal(status.Message, &message) == nil && out.add(message.Parts) && valid
-		result.Text = out.text()
+	} else {
+		text, ok := status.text()
+		result.Text, valid = text, ok && valid
 	}
 	return result, valid
+}
+
+type taskStatus struct {
+	State   json.RawMessage `json:"state"`
+	Message json.RawMessage `json:"message"`
+}
+
+// apply 記下狀態原文並更新可辨識的狀態。無法辨識時回傳 false，不改變結果的狀態。
+func (s taskStatus) apply(result *rudy.Result) bool {
+	var state *string
+	if json.Unmarshal(s.State, &state) != nil || state == nil {
+		return false
+	}
+	if result.Metadata == nil {
+		result.Metadata = make(map[string]json.RawMessage)
+	}
+	result.Metadata["a2a.state"] = s.State
+	known, ok := states[sdk.TaskState(*state)]
+	if ok {
+		result.Status = known
+	}
+	return ok
+}
+
+// text 取出狀態訊息的文字，沒有訊息時為空。
+func (s taskStatus) text() (string, bool) {
+	if absent(s.Message) {
+		return "", true
+	}
+	var message struct {
+		Parts []part `json:"parts"`
+	}
+	var out content
+	ok := json.Unmarshal(s.Message, &message) == nil && out.add(message.Parts)
+	return out.text(), ok
 }
 
 // part 只宣告需要的欄位，未採用 SDK 型別以保留 data 原文。
