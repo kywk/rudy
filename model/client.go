@@ -8,6 +8,7 @@ import (
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/openai"
 	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/telemetry"
 	"github.com/kywk/rudy/internal/transport"
 )
 
@@ -37,12 +38,21 @@ func (c *Client) Capabilities() []rudy.Capability { return slices.Clone(c.source
 // CheckConnection 以模型清單核對連線與身分，不推論。
 // 端點沒有模型清單時回報 UnsupportedCapability，不改用試跑。
 func (c *Client) CheckConnection(ctx context.Context) error {
-	_, err := c.Discover(ctx)
+	op := telemetry.Start(ctx, c.source, "check_connection")
+	_, err := c.discover(op.Context)
+	op.End("", rudy.Result{}, err)
 	return err
 }
 
 // Discover 列出端點公布的模型，不推論。
 func (c *Client) Discover(ctx context.Context) ([]Info, error) {
+	op := telemetry.Start(ctx, c.source, "discover")
+	infos, err := c.discover(op.Context)
+	op.End("", rudy.Result{}, err)
+	return infos, err
+}
+
+func (c *Client) discover(ctx context.Context) ([]Info, error) {
 	var infos []Info
 	err := c.policy.Do(ctx, retry.Discover, func(ctx context.Context) error {
 		models, err := c.api.Models(ctx)
@@ -56,12 +66,22 @@ func (c *Client) Discover(ctx context.Context) ([]Info, error) {
 
 // Probe 送出一次實際推論，可能產生費用。只在呼叫端明確要求時使用。
 func (c *Client) Probe(ctx context.Context) (Response, error) {
-	return c.Generate(ctx, Request{Request: rudy.Request{Input: rudy.Input{Text: "ping"}}})
+	op := telemetry.Start(ctx, c.source, "probe")
+	reply, err := c.generate(op.Context, Request{Request: rudy.Request{Input: rudy.Input{Text: "ping"}}})
+	op.End("", reply.Result, err)
+	return reply, err
 }
 
 // Generate 送出一次推論並等待完整回覆，不自動重送。
 // 取得錯誤時仍須檢查 Status 與已取得的內容。
 func (c *Client) Generate(ctx context.Context, req Request) (Response, error) {
+	op := telemetry.Start(ctx, c.source, "generate")
+	reply, err := c.generate(op.Context, req)
+	op.End(req.RequestID, reply.Result, err)
+	return reply, err
+}
+
+func (c *Client) generate(ctx context.Context, req Request) (Response, error) {
 	reply := openai.NewReply(rudy.StatusNotSent)
 	in, err := c.prepare(req)
 	if err != nil {
@@ -82,6 +102,13 @@ func (c *Client) Generate(ctx context.Context, req Request) (Response, error) {
 // onEvent 為 nil 時只重組結果。取得錯誤時仍須檢查 Status 與已收到的內容，
 // 未確認完成的工具參數可能不完整，不可執行。
 func (c *Client) Stream(ctx context.Context, req Request, onEvent EventFunc) (Response, error) {
+	op := telemetry.Start(ctx, c.source, "stream")
+	reply, err := c.stream(op.Context, req, onEvent)
+	op.End(req.RequestID, reply.Result, err)
+	return reply, err
+}
+
+func (c *Client) stream(ctx context.Context, req Request, onEvent EventFunc) (Response, error) {
 	reply := openai.NewReply(rudy.StatusNotSent)
 	in, err := c.prepare(req, rudy.CapabilityStreaming)
 	if err != nil {

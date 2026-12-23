@@ -189,3 +189,27 @@ func TestClassification(t *testing.T) {
 		t.Fatal("unsafe metadata")
 	}
 }
+
+// 只計實際再次執行的次數，跨多次 Do 累計。退避中斷的那次與巢狀操作不計。
+func TestTrack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		busy := func(context.Context) error { return HTTP(503, "", "", "") }
+		ctx, retries := Track(t.Context())
+		for range 2 {
+			(Policy{MaxReadRetries: new(1)}).Do(ctx, Query, func(ctx context.Context) error {
+				inner, nested := Track(ctx)
+				if (Policy{}).Do(inner, Query, busy); *nested != 2 {
+					t.Fatalf("nested %d", *nested)
+				}
+				return busy(ctx)
+			})
+		}
+		(Policy{}).Do(ctx, Send, busy)
+		ctx, cancel := context.WithCancel(ctx)
+		time.AfterFunc(time.Second, cancel)
+		(Policy{}).Do(ctx, Query, func(context.Context) error { return HTTP(503, "", "", "5") })
+		if *retries != 2 {
+			t.Fatalf("retries %d", *retries)
+		}
+	})
+}

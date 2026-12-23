@@ -10,6 +10,7 @@ import (
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/telemetry"
 	"github.com/kywk/rudy/internal/transport"
 )
 
@@ -71,13 +72,17 @@ func New(source rudy.Source) (*Client, error) {
 
 // CheckConnection 重新取得並核對名片，不送件。
 func (c *Client) CheckConnection(ctx context.Context) error {
-	_, err := c.fetchCard(ctx)
+	op := telemetry.Start(ctx, c.source, "check_connection")
+	_, err := c.fetchCard(op.Context)
+	op.End("", rudy.Result{}, err)
 	return err
 }
 
 // Discover 重新取得並核對名片，不送件。
 func (c *Client) Discover(ctx context.Context) (Card, error) {
-	card, err := c.fetchCard(ctx)
+	op := telemetry.Start(ctx, c.source, "discover")
+	card, err := c.fetchCard(op.Context)
+	op.End("", rudy.Result{}, err)
 	if err != nil {
 		return Card{}, err
 	}
@@ -88,59 +93,34 @@ func (c *Client) Discover(ctx context.Context) (Card, error) {
 // Send 送出一次工作並取得首次回覆，不等待任務完成，也不自動重送。
 // Agent 立即回覆時 Task 為 nil。受理任務或結果不明時，呼叫端須先保存 Task。
 func (c *Client) Send(ctx context.Context, req rudy.Request) (rudy.Result, error) {
-	result := a2a.NewResult(rudy.StatusNotSent)
-	target, err := c.prepare(ctx, req, false)
-	if err != nil {
-		return result, err
-	}
-	err = c.policy.Do(ctx, retry.Send, func(ctx context.Context) (err error) {
-		result, err = c.api.Send(ctx, target.Protocol, target.Tenant, req)
-		return err
-	})
-	return c.settle(result, err, target, req)
+	op := telemetry.Start(ctx, c.source, "send")
+	result, err := c.send(op.Context, req)
+	op.End(req.RequestID, result, err)
+	return result, err
 }
 
 // Get 依紀錄查詢原任務一次。失敗時保留紀錄中已確認的狀態。
 func (c *Client) Get(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
-	target, err := c.checkTask(record)
-	if err != nil {
-		return keep(record), err
-	}
-	return c.query(ctx, target, record)
+	return c.onTask(ctx, "get", record, c.get)
 }
 
 // CheckStatus 查詢原任務的目前狀態，只回傳更新後的紀錄。
 func (c *Client) CheckStatus(ctx context.Context, record rudy.TaskRecord) (rudy.TaskRecord, error) {
-	result, err := c.Get(ctx, record)
+	op := telemetry.Start(ctx, c.source, "check_status")
+	result, err := c.get(op.Context, record)
+	// 用量與驗證狀態沒有交給呼叫端，也不列入觀測。
+	op.End(record.RequestID, rudy.Result{Status: result.Task.Status, TaskID: record.TaskID}, err)
 	return *result.Task, err
 }
 
 // Wait 查詢原任務直到結束、需要人工介入或等待中斷。中斷時不取消遠端任務。
 func (c *Client) Wait(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
-	ctx, cancel := c.policy.WaitContext(ctx)
-	defer cancel()
-	for delay := minPoll; ; delay = min(2*delay, maxPoll) {
-		result, err := c.Get(ctx, record)
-		if err != nil || result.Status != rudy.StatusAccepted {
-			return result, err
-		}
-		if err := needsAction(result); err != nil {
-			return result, err
-		}
-		if err := retry.Wait(ctx, delay); err != nil {
-			return result, err
-		}
-		record = *result.Task
-	}
+	return c.onTask(ctx, "wait", record, c.wait)
 }
 
 // Cancel 要求取消原任務一次，不自動重送。受理取消不代表程序已停止。
 func (c *Client) Cancel(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
-	target, err := c.checkTask(record)
-	if err != nil {
-		return keep(record), err
-	}
-	return c.cancel(ctx, target, record)
+	return c.onTask(ctx, "cancel", record, c.cancel)
 }
 
 // ConfirmStop 回傳已知的停止證據。A2A 1.0 沒有停止或資源回收證據，
@@ -155,39 +135,29 @@ func (c *Client) ConfirmStop(ctx context.Context, record rudy.TaskRecord) (rudy.
 // Recover 有任務識別碼時查詢原任務。A2A 1.0 不能依訊息識別碼查回，
 // 缺少任務識別碼時不連線，保留未知受理。
 func (c *Client) Recover(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
-	if record.TaskID != "" || record.MessageID == "" {
-		return c.Get(ctx, record)
-	}
-	if _, err := c.check(record); err != nil {
-		return keep(record), err
-	}
-	record.Status = rudy.StatusUnknown
-	_, err := retry.LostResponse(record, rudy.UnsupportedCapability)
-	return keep(record), err
+	return c.onTask(ctx, "recover", record, c.recover)
 }
 
 // Stream 送出一次工作並訂閱事件，直到任務結束。名片未宣告串流時不送件。
 // OnTask 在首次取得任務識別碼時、任何 OnEvent 之前呼叫一次。
 func (c *Client) Stream(ctx context.Context, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
-	if !opts.RemoteDeadline.IsZero() {
-		return a2a.NewResult(rudy.StatusNotSent), &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "remote deadline is not supported"}
-	}
-	live, cancel := c.policy.WaitContext(ctx)
-	defer cancel()
-	target, err := c.prepare(live, req, true)
-	if err != nil {
-		return a2a.NewResult(rudy.StatusNotSent), err
-	}
-	return c.stream(ctx, live, target, req, opts)
+	op := telemetry.Start(ctx, c.source, "stream")
+	result, err := c.stream(ctx, op.Context, req, opts)
+	op.End(req.RequestID, result, err)
+	return result, err
 }
 
 // Subscribe 重新訂閱原任務的事件，不送件。
 func (c *Client) Subscribe(ctx context.Context, record rudy.TaskRecord, onEvent func(context.Context, rudy.Event) error) (rudy.Result, error) {
-	target, err := c.checkTask(record)
-	if err != nil {
-		return keep(record), err
-	}
-	live, cancel := c.policy.WaitContext(ctx)
-	defer cancel()
-	return c.subscribe(ctx, live, target, record, onEvent)
+	return c.onTask(ctx, "subscribe", record, func(live context.Context, record rudy.TaskRecord) (rudy.Result, error) {
+		return c.subscribe(ctx, live, record, onEvent)
+	})
+}
+
+// onTask 觀測一次以任務紀錄進行的操作。
+func (c *Client) onTask(ctx context.Context, name string, record rudy.TaskRecord, run func(context.Context, rudy.TaskRecord) (rudy.Result, error)) (rudy.Result, error) {
+	op := telemetry.Start(ctx, c.source, name)
+	result, err := run(op.Context, record)
+	op.End(record.RequestID, result, err)
+	return result, err
 }
