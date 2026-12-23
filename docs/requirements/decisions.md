@@ -66,7 +66,7 @@
 | 題號 | 已確認決策 | 依據 | 任務 | 驗收 |
 | --- | --- | --- | --- | --- |
 | Q35 | 單一 Go Module，根套件與進階套件共同發版。 | [發布](../release.md) | [RU-01](../tracking/tasks.md#ru-01-基準與專案初始化)、[RU-05](../tracking/tasks.md#ru-05-固定公開契約與套件依賴)、[RU-19](../tracking/tasks.md#ru-19-組裝首個整合候選版) | A01、A21 |
-| Q36 | Go 1.23 為最低目標，與主要開發版本分別驗證。 | [發布](../release.md) | [RU-02](../tracking/tasks.md#ru-02-工具鏈與第三方相依驗證)、[RU-19](../tracking/tasks.md#ru-19-組裝首個整合候選版) | A01 |
+| Q36 | Go 1.26 為最低版本，與主要開發版本分別驗證。2026-12-23 依開工後指示調整，影響見發布說明。 | [發布](../release.md) | [RU-02](../tracking/tasks.md#ru-02-工具鏈與第三方相依驗證)、[RU-19](../tracking/tasks.md#ru-19-組裝首個整合候選版) | A01 |
 | Q37 | 標準函式庫與成熟實作優先，公開介面以 Rudy 型別為主。 | [發布](../release.md) | [RU-02](../tracking/tasks.md#ru-02-工具鏈與第三方相依驗證)、[RU-05](../tracking/tasks.md#ru-05-固定公開契約與套件依賴)、[RU-13](../tracking/tasks.md#ru-13-補齊並固定-corgi-官方-sdk)、[RU-16](../tracking/tasks.md#ru-16-統一-run-與結構化資料) | A01、A13、A17 |
 | Q38 | 獨立儲存庫 `github.com/kywk/rudy`，支援鏡像、Proxy 與離線封裝。 | [發布](../release.md) | [RU-01](../tracking/tasks.md#ru-01-基準與專案初始化)、[RU-19](../tracking/tasks.md#ru-19-組裝首個整合候選版)、[RU-22](../tracking/tasks.md#ru-22-v010-交付審查) | A01、A21 |
 | Q39 | 採語意化版本，v0 可調整，v1 起維持相容，每版附相依與升級說明。 | [發布](../release.md) | [RU-22](../tracking/tasks.md#ru-22-v010-交付審查)、[RU-24](../tracking/tasks.md#ru-24-發布流程與維護交接)、[RU-27](../tracking/tasks.md#ru-27-v100-相容性審查) | A21、A28 |

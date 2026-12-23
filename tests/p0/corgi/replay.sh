@@ -9,9 +9,8 @@ source_repo="${1:?請提供 Corgi 儲存庫路徑}"
 commit=7d288704fdddcce726ccd9de247c3da67da5f199
 probe="$(cd "$(dirname "$0")/testdata" && pwd -P)"
 dest="$(mktemp -d "$RUDY_TEST_ROOT/corgi.XXXXXXXX")"
-go_dir="$HOME/.local/share/mise/installs/go"
-gateway_go="${GATEWAY_GO:-$go_dir/1.27.4/bin/go}"
-sdk_go="${SDK_GO:-$go_dir/1.23.12/bin/go}"
+gateway_go="${GATEWAY_GO:-go}"
+sdk_go="${SDK_GO:-go}"
 
 git -C "$source_repo" archive "$commit" sdks/go contracts internal go.mod go.sum | tar -xf - -C "$dest"
 cd "$dest"

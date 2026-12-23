@@ -1,17 +1,17 @@
 # RU-02 工具鏈與第三方相依
 
-2026-12-23，Go 平台，基準 [RU-01](baseline.md) 的 `bd8a1afff926c995b967e8fa831d6195543e18a4`。在 macOS arm64 實測 Go 1.23.12 與 1.27.4。建議保留 Rudy 的 `go 1.23.0` 目標。以下版本鎖在隔離測試範本，各管道實作時再把實際引入的版本加入根模組。未單獨執行 Go 1.23.0。
+2026-12-23，Go 平台。以 Rudy `ecd0a8f43d8795b2530ee87b26ef0c2a678a7943` 為升級基準，沿用 [RU-01 隔離方式](baseline.md)。依 Q36 將最低版本定為 `go 1.26.0`，在 macOS arm64 以 Go 1.26.12 與 1.27.4 驗證同一個消費端模組。未單獨執行 1.26.0。
 
 ## 相容性判斷
 
-| 候選與版本 | 宣告 Go | 1.23.12 | 1.27.4 | 交接決策 |
+| 候選與版本 | 宣告 Go | 1.26.12 | 1.27.4 | 交接決策 |
 | --- | --- | --- | --- | --- |
-| `github.com/openai/openai-go/v3` v3.44.0 | 1.22 | 通過 | 通過 | RU-08、09 以此版的兩個 service 為候選，顯式注入傳輸及重試設定 |
-| `github.com/a2aproject/a2a-go/v2` v2.9.0 | 1.26.0 | Go 拒絕載入 | 兩種繫結通過 | RU-10 以標準庫實作外部 A2A 1.0，保留官方 SDK 為主要版對照。Corgi 專屬通訊仍使用官方 Corgi SDK |
-| `github.com/santhosh-tekuri/jsonschema/v6` v6.0.3 | 1.21 | 通過 | 通過 | RU-16 可採用，結構驗證交給此套件，業務核對仍由消費端執行 |
-| `go.opentelemetry.io/otel/trace` v1.38.0 | 1.23.0 | 通過 | 通過 | RU-17 選用追蹤介面，核心保留可停用的觀測介面，無須預設安裝匯出器 |
+| `github.com/openai/openai-go/v3` v3.111.0 | 1.26.0 | 通過 | 通過 | RU-08、09 採官方 SDK 的兩個 service，顯式注入傳輸並停用重試 |
+| `github.com/a2aproject/a2a-go/v2` v2.9.0 | 1.26.0 | 通過 | 通過 | RU-10 採官方 SDK 的 HTTP+JSON 與 JSON-RPC，逐一核准傳輸與目的地。Corgi 專屬通訊仍使用官方 Corgi SDK |
+| `github.com/santhosh-tekuri/jsonschema/v6` v6.0.3 | 1.21 | 通過 | 通過 | RU-16 交由此套件驗證結構，業務核對留在消費端 |
+| `go.opentelemetry.io/otel/trace` v1.48.0 | 1.26.0 | 通過 | 通過 | RU-17 選用追蹤介面，核心保留可停用的觀測介面，無須預設安裝匯出器 |
 
-A01 的反例也包含 OpenAI v3.111.0、OpenTelemetry trace v1.48.0。兩者與 A2A v2.9.0 均實際回報 `requires go >= 1.26.0`。較早的 A2A v2.0.0 模組宣告也需要 Go 1.24.4（只查 Go Proxy 的 `v2.0.0.mod`，未做行為測試）。將 v2.9.0 引入單一模組會排除仍使用 Go 1.23～1.25 的消費端，包含只達 Bloodhound 宣告下限 1.25.0 的建置環境。若改採該版，應重新評估最低版本並更新發布承諾。
+A01 的四項候選已在同一份[相依清單](../../../tests/p0/toolchain/testdata/consumer.mod)與[h1 校驗碼](../../../tests/p0/toolchain/testdata/consumer.sum)共同驗證。由 Go 1.26.12 執行 `go mod tidy` 解析，含共用的 `golang.org/x/text` v0.43.0。各管道實作時再將實際使用的版本加入根模組。只具備 Bloodhound 基準宣告下限 Go 1.25.0 的建置環境須先升級才能導入 Rudy。
 
 ## 合成探針結果
 
@@ -22,14 +22,14 @@ A01 的反例也包含 OpenAI v3.111.0、OpenTelemetry trace v1.48.0。兩者與
 
 ## 重播
 
-在隔離的 Rudy 工作樹執行。原批號為 `p0-1223`，重播用新批號。首次需從 Go 模組來源取得相依。模型與 Agent 請求全部由記憶體替身處理。
+在隔離的 Rudy 工作樹執行。升級批號為 `go126-1223`，重播時換新批號。下例的執行檔路徑依本機安裝位置調整。首次須從 Go 模組來源取得相依。模型與 Agent 請求全部由記憶體替身處理。
 
 ```sh
-toolchains="$HOME/.local/share/mise/installs/go"
-bash scripts/isolated.sh RU-02 replay-01 bash tests/p0/toolchain/run.sh \
-  "$toolchains/1.23.12/bin/go" "$toolchains/1.27.4/bin/go"
+low="$HOME/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.12.darwin-arm64/bin/go"
+main="$HOME/.local/share/mise/installs/go/1.27.4/bin/go"
+bash scripts/isolated.sh RU-02 replay-01 bash tests/p0/toolchain/run.sh "$low" "$main"
 ```
 
-[執行腳本](../../../tests/p0/toolchain/run.sh)在 `RUDY_TEST_ROOT` 內建立臨時模組，檢查三個版本反例，再執行 `go test -mod=readonly -v ./...`。兩套測試分開解析，避免 A2A 的版本限制影響其餘候選。實測版本與 Go 驗證用的 h1 校驗碼分別見[共用相依](../../../tests/p0/toolchain/testdata/core.mod)、[共用校驗](../../../tests/p0/toolchain/testdata/core.sum)、[A2A 相依](../../../tests/p0/toolchain/testdata/a2a.mod)、[A2A 校驗](../../../tests/p0/toolchain/testdata/a2a.sum)。本卡工作樹與暫存資料由 PM 合流後統一清理。
+[執行腳本](../../../tests/p0/toolchain/run.sh)以 `GOTOOLCHAIN=local`、`GOWORK=off` 核對兩個執行檔的 `go env GOVERSION` 分別屬於 1.26 與 1.27 系列。在 `RUDY_TEST_ROOT` 內建立一份臨時模組，再以兩套工具鏈各執行一次 `go test -mod=readonly -v ./...`。工作樹與暫存資料由 PM 合流後統一清理。
 
 本次只驗證選型。尚未驗證 Rudy 的端點授權、唯讀退避與整體期限、名片驗證、工具片段重組、無錯誤 EOF 缺少終態、完整 Schema 方言或實際觀測匯出。這些結果不代表 A01、A05、A07、A09 的候選版整體通過。

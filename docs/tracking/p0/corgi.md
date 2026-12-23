@@ -4,11 +4,11 @@
 
 ## 可重播證據
 
-在 [RU-01](baseline.md) 建立的 macOS arm64 隔離工作樹執行。Corgi 根模組使用 Go 1.27.4、其 `go.sum` 與內附 SDK 的 `replace`。SDK 模組另用 Go 1.23.12。兩者均禁止自動換版。以 `git archive` 匯出指定提交到 `~/workspace/tests/rudy/RU-03/p0-1223/`，只在副本加入 [3 份探針](../../../tests/p0/corgi/testdata/)。Gateway 使用實際處理器、合成授權和記憶體資料。以下重播命令須選新批號，可指定 `GATEWAY_GO`、`SDK_GO` 絕對路徑。原驗證從本機唯讀模組來源取件，缺少該來源時可改用核准的 Go Proxy。
+在 [RU-01](baseline.md) 建立的 macOS arm64 隔離工作樹執行。升級驗收中，Corgi 根模組與 SDK 模組各自使用 Go 1.26.12，開啟競態偵測，禁止自動換版。保留上游根模組的 `go.sum` 與指向內附 SDK 的 `replace`。以 `git archive` 匯出指定提交到 `~/workspace/tests/rudy/RU-03/go126-1223/`，只在副本加入 [3 份探針](../../../tests/p0/corgi/testdata/)。Gateway 使用實際處理器、合成授權和記憶體資料。以下重播命令須選新批號，可指定 `GATEWAY_GO`、`SDK_GO` 絕對路徑。原驗證從本機唯讀模組來源取件，缺少該來源時可改用核准的 Go Proxy。
 
 ```sh
-GOPROXY="file://$HOME/go/pkg/mod/cache/download" \
-  bash scripts/isolated.sh RU-03 replay-01 bash tests/p0/corgi/replay.sh "$HOME/kywk/project/corgi"
+PATH="$HOME/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.12.darwin-arm64/bin:$PATH" \
+  bash scripts/isolated.sh RU-03 replay-01 env GOFLAGS=-race bash tests/p0/corgi/replay.sh "$HOME/kywk/project/corgi"
 ```
 
 [重播腳本](../../../tests/p0/corgi/replay.sh) 列出完整測試篩選條件。實測控制面 4、資料面 9、Go SDK 8 個頂層案例通過。探針斷言的是指定版本的行為，包含成功重現的缺口。RU-13 在新版本建立相反斷言作為修正證據。本卡提供 A13、A16、A21 的部分證據。未啟動資料庫、真實 Gateway、外部模型或 Docker，未執行 Java 和 Node.js 測試，未驗正式發布或離線封裝。

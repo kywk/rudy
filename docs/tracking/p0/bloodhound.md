@@ -1,18 +1,18 @@
 # RU-04　Bloodhound 切換前基準
 
-2026-12-23，消費端驗證。以 [RU-01](baseline.md) 的 Bloodhound `bf2bea4aa57f9c26f87d811285bca297b2f673c0` 重播，macOS arm64、Go 1.27.4、MCP Go SDK v1.9.1。**14 項原有測試與 2 項合成補測全部通過**，以頂層測試計。這是 A02、A10、A23 切換前對照。未接入 Rudy、真實 Gateway 或付費模型。
+2026-12-23，消費端驗證。以 [RU-01](baseline.md) 的 Bloodhound `bf2bea4aa57f9c26f87d811285bca297b2f673c0` 重播，macOS arm64、Go 1.26.12 與 1.27.4、MCP Go SDK v1.9.1。**14 項原有測試與 2 項合成補測全部通過**，以頂層測試計。這是 A02、A10、A23 切換前對照。未接入 Rudy、真實 Gateway 或付費模型。
 
 ## 重播
 
 在 Rudy 的隔離工作樹根目錄執行。最後一個參數指向含指定提交的 Bloodhound 儲存庫。重播時選新批號，保留相同工具鏈。
 
 ```sh
-PATH="$HOME/.local/share/mise/installs/go/1.27.4/bin:$PATH" \
-  bash scripts/isolated.sh RU-04 p0-1223 bash tests/p0/bloodhound/replay.sh \
+PATH="$HOME/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.12.darwin-arm64/bin:$PATH" \
+  bash scripts/isolated.sh RU-04 go126-1223 env GOFLAGS=-race bash tests/p0/bloodhound/replay.sh \
   "$HOME/kywk/project/bloodhound"
 ```
 
-[腳本](../../../tests/p0/bloodhound/replay.sh)以 `git archive` 匯出指定提交，僅在副本內加入[混用與停用測試](../../../tests/p0/bloodhound/testdata/rudy_test.go)，以 `go test -mod=readonly -count=1 -v -run … ./internal/ai ./internal/site` 執行。副本、測資與快取均在 `~/workspace/tests/rudy/RU-04/p0-1223/`，交整合者統一清理。未變更 Bloodhound 工作樹。
+[腳本](../../../tests/p0/bloodhound/replay.sh)以 `git archive` 匯出指定提交，僅在副本內加入[混用與停用測試](../../../tests/p0/bloodhound/testdata/rudy_test.go)，以 `go test -mod=readonly -count=1 -v -run … ./internal/ai ./internal/site` 執行。副本、測資與快取均在 `~/workspace/tests/rudy/RU-04/<批號>/`，交整合者統一清理。未變更 Bloodhound 工作樹。
 
 ## 正常入口與送件數
 
@@ -44,4 +44,4 @@ PATH="$HOME/.local/share/mise/installs/go/1.27.4/bin:$PATH" \
 - `internal/site/config.go` 保留端點授權，`jobs.go` 保留工作紀錄、送件前與採用前的讀權重驗及引用檢查。`internal/ai/` 為通訊替換點。MCP 取證留在產品。
 - `TestSettingsAllowlistAndAdminProbe`、`TestChatAndProbe` 顯示舊模型連線測試會做一次推論，加上正式送件共兩次 POST。Rudy 的連線檢查必須零推論，舊行為只可對應明確試跑。`TestAgentProbeAndImmediateReply` 的直連探測只讀任務清單。
 - 舊版 Corgi 成功測資未附執行回條。切換時補有效回條及受信任名片，另以缺漏或無效回條驗證保留完成事實、拒絕採用、禁止重派，不能降低預設要求。
-- 切換前逐案區分 queued、持有 task ID、無 ID 的 running 及待對帳的 uncertain。舊版 `running` 無 ID 重啟後直接標記未確認，與同一次送件遺失回覆時的 Corgi 查回不同。原紀錄無獨立來源版本欄位，無法核對原目標時須留待舊版追蹤或人工對帳。改綁 Gateway、新舊版對照與正式在途盤點仍待 P6。
+- 導入 Rudy 前先將原模組及建置環境從 Go 1.25 下限升到至少 Go 1.26。切換前逐案區分 queued、持有 task ID、無 ID 的 running 及待對帳的 uncertain。舊版 `running` 無 ID 重啟後直接標記未確認，與同一次送件遺失回覆時的 Corgi 查回不同。原紀錄無獨立來源版本欄位，無法核對原目標時須留待舊版追蹤或人工對帳。改綁 Gateway、新舊版對照與正式在途盤點仍待 P6。

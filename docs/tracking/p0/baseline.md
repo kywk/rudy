@@ -12,7 +12,7 @@ Corgi Gateway 模組 `github.com/whippet/corgi` 宣告 Go 1.26.0、toolchain go1
 
 ## 隔離與重播
 
-在 macOS arm64 使用 `pwd -P`、`git status -sb -uall`、`git worktree list --porcelain`、`git rev-parse HEAD`、`git remote`、`git diff --stat` 及 `git diff --cached --stat` 盤點。工作樹均在 `~/workspace/worktrees/rudy/` 下。第一波由 `ru-01` 合回 `p0`（feature/p0），第二波以此為共同基準。每卡由唯一負責人寫入專屬檔案。PM 負責根目錄、共用文件、版本清單與整合。
+在 macOS arm64 使用 `pwd -P`、`git status -sb -uall`、`git worktree list --porcelain`、`git rev-parse HEAD`、`git remote`、`git diff --stat` 及 `git diff --cached --stat` 盤點。工作樹均在 `~/workspace/worktrees/rudy/` 下。第一波由 `ru-01` 合回 `p0`（feature/p0），第二波由 `ru-02`、`ru-03`、`ru-04` 共用該提交，各自寫入專屬檔案，由整合者在 `checks` 分批提交。Go 1.26 升級另用 `go126` 工作樹，RU-02 只寫工具鏈樣本與選型紀錄，PM 負責根目錄、共用文件、跨庫重播與整合。
 
 | 卡片與負責人 | 工作樹 | 寫入範圍 | 案例 |
 | --- | --- | --- | --- |
@@ -24,10 +24,10 @@ Corgi Gateway 模組 `github.com/whippet/corgi` 宣告 Go 1.26.0、toolchain go1
 在隔離工作樹內，將下例的 Go 路徑換成指定版本的絕對路徑。腳本將產物分到 `~/workspace/tests/rudy/<卡號>/<批號>/`，透過 `RUDY_TEST_ROOT` 供命令使用。不同卡片或並行執行使用不同目錄。重播時換新批號，結束時只清理本次資料。未使用 Docker。
 
 ```sh
-go_bin="$HOME/.local/share/mise/installs/go/1.23.12/bin/go"
-bash scripts/isolated.sh RU-01 p0-1223 "$go_bin" version
-bash scripts/isolated.sh RU-01 p0-1223 "$go_bin" env GOMOD GOWORK GOCACHE GOMODCACHE GOTMPDIR
-bash scripts/isolated.sh RU-01 p0-1223 "$go_bin" list -m
+go_bin="$HOME/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.12.darwin-arm64/bin/go"
+bash scripts/isolated.sh RU-01 go126-1223 "$go_bin" version
+bash scripts/isolated.sh RU-01 go126-1223 "$go_bin" env GOMOD GOWORK GOCACHE GOMODCACHE GOTMPDIR
+bash scripts/isolated.sh RU-01 go126-1223 "$go_bin" list -m
 ```
 
-實測 Go 1.23.12（最低系列）與 1.27.4（本機主要開發版）皆讀到本樹 go.mod 及正確模組路徑。GOWORK 為 off，GOTOOLCHAIN 為 local，快取與暫存路徑均在卡片目錄。A01 在本卡僅確認環境，第三方相依實測交由 RU-02。P0 不變更其他儲存庫、不對外發布或呼叫付費服務。
+第一波的原始下限已由 [Q36](../../requirements/decisions.md) 更新取代。升級後實測 Go 1.26.12（最低系列）與 1.27.4（主要開發版），均讀到本樹的 go.mod 及正確模組路徑。GOWORK 為 off，GOTOOLCHAIN 為 local，快取與暫存路徑均在卡片目錄。A01 在本卡僅確認環境，第三方相依實測交由 RU-02。P0 不變更其他儲存庫、不對外發布或呼叫付費服務。
