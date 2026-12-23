@@ -1,0 +1,14 @@
+# Rudy 文件導覽
+
+第一次接手請讀[開工交接](tracking/handoff/start.md)。設計訪談已定案，開發進度以[任務卡](tracking/tasks.md)為準。
+
+| 要解決的問題 | 讀取順序 |
+| --- | --- |
+| Rudy 提供什麼、誰負責哪些決策？ | [產品規格](requirements/spec.md) → [領域詞彙](../GLOSSARY.md) → [架構總覽](architecture/overview.md) |
+| 某一題最後怎麼決定？ | [Q1～Q48 決策追蹤](requirements/decisions.md) → [ADR 索引](../README.md#設計決策) |
+| 如何呼叫與追蹤任務？ | [消費端呼叫契約](consumer-contract.md) → [Corgi 整合契約](corgi-integration.md) → [連線與執行規則](operations.md) |
+| 要先做哪一批、哪些工作能平行？ | [分批計畫與跨庫分工](tracking/implementation-plan.md) → [任務卡](tracking/tasks.md) |
+| 何時可以交付或升級？ | [驗收矩陣](requirements/acceptance.md) → [模組設計、發布與升級](release.md) |
+| 如何在儲存庫內工作？ | [AGENTS.md](../AGENTS.md) → [技術](../.agent-rules/tech-stack.md)、[結構](../.agent-rules/project-structure.md)、[派工](../.agent-rules/tracking.md)、[驗證](../.agent-rules/verification.md) |
+
+規格描述產品承諾，契約描述可觀察行為，ADR 說明取捨。任務卡記錄進度與證據，驗收矩陣定義通過條件。文件中的操作名稱與目錄規劃不代表 SDK 已可使用。

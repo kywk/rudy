@@ -1,0 +1,50 @@
+# Rudy
+
+Rudy 是供消費端專案共用的 Go 函式庫，讓各專案用一致的方式呼叫模型或委派任務給 Agent。消費端決定每次使用哪個來源，Rudy 負責執行呼叫。
+
+**設計訪談已完成，下一步是 P0。** Q1～Q48 已定案，目前交付規格、架構與開發計畫，尚未實作或發布 SDK。
+
+從[開工交接與 PM 提示詞](docs/tracking/handoff/start.md)開始。查看[文件導覽](docs/README.md)、[決策追蹤](docs/requirements/decisions.md)、[任務卡](docs/tracking/tasks.md)及[驗收矩陣](docs/requirements/acceptance.md)。
+
+## 第一版範圍
+
+| 呼叫方式 | 支援範圍 | 執行時需要 Corgi 嗎？ |
+| --- | --- | --- |
+| 直連模型 | 透過 LLM Gateway 或 OpenAI 相容端點使用 Chat Completions、Responses API | 否 |
+| 直連 Agent | A2A 1.0，支援 HTTP+JSON 與 JSON-RPC | 否 |
+| 透過 Corgi 委派 | 透過 Corgi 官方 Go SDK 呼叫已發布的 Agent | 是 |
+
+第一版提供 Go 函式庫。MCP 用戶端與伺服器、Bridge 主動連線與領件、本機 CLI Agent 留待後續評估。Agent 工作流程編排由消費端負責。
+
+## 呼叫與管理
+
+當不同來源能接受相同的業務輸入與輸出契約時，消費端可透過 `Run` 呼叫選定的來源並等待最終結果。若 Agent 回傳任務編號，消費端可在等待前透過回呼保存紀錄。需要自行控制送件與查件時，可使用 Agent 專用介面。
+
+詳見[消費端呼叫契約](docs/consumer-contract.md)，涵蓋共用輸入與輸出、JSON Schema 驗證、串流、來源管理及任務查回。中斷等待不會自動取消遠端工作，送件結果不明時也不自動重送或改派。
+
+使用 Corgi 時，可指定既有專案，或由消費端明確要求為工作區建立子專案。詳見 [Corgi 整合契約](docs/corgi-integration.md)。Rudy 分開回報任務執行狀態與結果驗證狀態。即使回條驗證失敗，已完成的任務仍保留完成紀錄。
+
+## 連線、容錯與監控
+
+內網與本機端點須明確核准。Rudy 預設只對指定的唯讀操作做有限重試，不自動重送推論或 Agent 任務。監控可選用，預設診斷資料排除憑證與請求、回應內容。各項逾時、錯誤分類與觀測方式見[連線與執行規則](docs/operations.md)。
+
+## 發布與升級
+
+Rudy 規劃以單一 Go Module `github.com/kywk/rudy` 發布，最低相容性目標為 Go 1.23，尚待相依套件與建置驗證。各消費端固定使用的版本，維護工具可批次準備升級變更與驗證報告，預設不自動合併或部署。
+
+套件分工、版本政策、離線建置與共用測試方式見[模組設計、發布與升級](docs/release.md)。
+
+P0～P5 交付可整合的候選版本。P6 以 Bloodhound 首次導入和隔離環境的真實 Corgi Gateway 作為 `v0.1.0` 的必要驗收。P7 交付批次升級工具與維護交接。進入 `v1.0.0` 前，至少兩個專案須正式導入，並完成一次跨專案升級演練。詳見[分批計畫](docs/tracking/implementation-plan.md)。
+
+## 設計決策
+
+- [領域詞彙](GLOSSARY.md)
+- [0001　消費端各自引入與升級 Rudy](docs/adr/0001-embedded-go-library.md)
+- [0002　消費端決定來源與備援](docs/adr/0002-consumer-routing.md)
+- [0003　透過 Corgi 官方 SDK 整合](docs/adr/0003-corgi-sdk.md)
+- [0004　保留統一呼叫與專用介面](docs/adr/0004-invocation-interfaces.md)
+- [0005　消費端保存任務紀錄並決定是否重派](docs/adr/0005-task-recovery.md)
+- [0006　分開處理中斷等待、任務取消與停止查證](docs/adr/0006-cancellation-and-stop.md)
+- [0007　分開回報執行狀態與結果驗證](docs/adr/0007-execution-and-verification.md)
+- [0008　以單一 Go Module 發布各管道](docs/adr/0008-single-go-module.md)
+- [0009　逐管道驗收並移除重複的通訊實作](docs/adr/0009-consumer-cutover.md)
