@@ -11,6 +11,8 @@
 | `agent/`、`internal/a2a/` | Agent 操作、兩種協定繫結、任務追蹤與串流 |
 | `corgi/` | 透過官方 SDK 實作 Corgi 目標與任務操作 |
 | `internal/transport/`、`internal/retry/`、`internal/validation/`、`internal/telemetry/` | 各共用模組的負責人。底層模組不引入產品業務邏輯 |
+| `observe/` | 選用的 slog 與 OpenTelemetry 觀測器。核心套件不引用 OpenTelemetry |
+| `rudytest/` | 可由其他專案匯入的模擬服務與故障案例。正式套件不引用 |
 | 套件旁的測試、共用測試套件、`tests/`、`examples/` | 各卡維護相應測試與範例。其他儲存庫需匯入的測試套件放在可公開匯入的位置 |
 | `docs/`、`README.md`、`GLOSSARY.md` | 整合者彙整共用文件，任務負責人提交可核對的契約差異 |
 
