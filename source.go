@@ -33,6 +33,18 @@ const (
 	ReceiptDisabled  ReceiptPolicy = "disabled"
 )
 
+// Capability 是純文字單次回覆以外的模型能力。
+// OpenAI 相容端點沒有可靠的查詢方式，未宣告視為不支援，送件前即拒絕。
+type Capability string
+
+const (
+	CapabilityStreaming  Capability = "streaming"
+	CapabilityTools      Capability = "tools"
+	CapabilityImageInput Capability = "image_input"
+	CapabilityFileInput  Capability = "file_input"
+	CapabilityJSONSchema Capability = "json_schema"
+)
+
 // Source 只描述選定來源。Endpoint 為模型端點、核准的 Agent 端點或 Gateway。
 // 設定不得存放明文憑證。未指定回條政策時 Corgi 要求回條，
 // 直連 Agent 有回條才驗證，模型不適用。
@@ -43,6 +55,7 @@ type Source struct {
 	Endpoint       string
 	Protocol       Protocol
 	Model          string
+	Capabilities   []Capability // 由消費端宣告模型已確認的能力，僅適用模型。
 	Corgi          *CorgiConfig
 	CardTrust      CardTrust
 	CredentialRef  string

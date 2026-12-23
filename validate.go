@@ -30,8 +30,15 @@ func (s Source) Validate() error {
 	default:
 		return InvalidConfig
 	}
-	if s.Kind != SourceAgent && s.CardTrust != (CardTrust{}) || s.Kind != SourceCorgi && s.Corgi != nil || s.Kind != SourceModel && s.Model != "" {
+	if s.Kind != SourceAgent && s.CardTrust != (CardTrust{}) || s.Kind != SourceCorgi && s.Corgi != nil || s.Kind != SourceModel && (s.Model != "" || len(s.Capabilities) != 0) {
 		return InvalidConfig
+	}
+	for _, c := range s.Capabilities {
+		switch c {
+		case CapabilityStreaming, CapabilityTools, CapabilityImageInput, CapabilityFileInput, CapabilityJSONSchema:
+		default:
+			return InvalidConfig
+		}
 	}
 	switch s.Kind {
 	case SourceModel:
