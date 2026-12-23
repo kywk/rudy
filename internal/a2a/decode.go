@@ -69,6 +69,21 @@ var states = map[sdk.TaskState]rudy.Status{
 	sdk.TaskStateRejected:      rudy.StatusRejected,
 }
 
+// State 取出任務狀態原文，以及是否為可辨識的狀態。
+func State(result rudy.Result) (string, bool) {
+	var state string
+	if json.Unmarshal(result.Metadata["a2a.state"], &state) != nil {
+		return "", false
+	}
+	_, known := states[sdk.TaskState(state)]
+	return state, known
+}
+
+// NeedsAction 判斷任務是否停在需要輸入或授權的狀態。
+func NeedsAction(state string) bool {
+	return state == string(sdk.TaskStateInputRequired) || state == string(sdk.TaskStateAuthRequired)
+}
+
 // decodeTask 逐層解析。取得任務識別碼即確認受理，之後的格式問題
 // 不影響已確認的識別碼與狀態。
 func decodeTask(raw json.RawMessage) (rudy.Result, bool) {

@@ -102,34 +102,68 @@ func (c *Client) Send(ctx context.Context, req rudy.Request) (rudy.Result, error
 
 // Get 依紀錄查詢原任務一次。失敗時保留紀錄中已確認的狀態。
 func (c *Client) Get(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
-	return rudy.Result{}, rudy.UnsupportedCapability
+	target, err := c.checkTask(record)
+	if err != nil {
+		return keep(record), err
+	}
+	return c.query(ctx, target, record)
 }
 
 // CheckStatus 查詢原任務的目前狀態，只回傳更新後的紀錄。
 func (c *Client) CheckStatus(ctx context.Context, record rudy.TaskRecord) (rudy.TaskRecord, error) {
-	return record, rudy.UnsupportedCapability
+	result, err := c.Get(ctx, record)
+	return *result.Task, err
 }
 
 // Wait 查詢原任務直到結束、需要人工介入或等待中斷。中斷時不取消遠端任務。
 func (c *Client) Wait(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
-	return rudy.Result{}, rudy.UnsupportedCapability
+	ctx, cancel := c.policy.WaitContext(ctx)
+	defer cancel()
+	for delay := minPoll; ; delay = min(2*delay, maxPoll) {
+		result, err := c.Get(ctx, record)
+		if err != nil || result.Status != rudy.StatusAccepted {
+			return result, err
+		}
+		if state, _ := a2a.State(result); a2a.NeedsAction(state) {
+			return result, &rudy.Error{Kind: rudy.UnsupportedCapability, SourceCode: state, Reason: "task requires caller action"}
+		}
+		if err := retry.Wait(ctx, delay); err != nil {
+			return result, err
+		}
+		record = *result.Task
+	}
 }
 
 // Cancel 要求取消原任務一次，不自動重送。受理取消不代表程序已停止。
 func (c *Client) Cancel(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
-	return rudy.Result{}, rudy.UnsupportedCapability
+	target, err := c.checkTask(record)
+	if err != nil {
+		return keep(record), err
+	}
+	return c.cancel(ctx, target, record)
 }
 
 // ConfirmStop 回傳已知的停止證據。A2A 1.0 沒有停止或資源回收證據，
 // 未確認的欄位維持 nil 並回報 UnsupportedCapability，不連線。
 func (c *Client) ConfirmStop(ctx context.Context, record rudy.TaskRecord) (rudy.StopEvidence, error) {
+	if _, err := c.checkTask(record); err != nil {
+		return record.Stop, err
+	}
 	return record.Stop, rudy.UnsupportedCapability
 }
 
 // Recover 有任務識別碼時查詢原任務。A2A 1.0 不能依訊息識別碼查回，
 // 缺少任務識別碼時不連線，保留未知受理。
 func (c *Client) Recover(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
-	return rudy.Result{}, rudy.UnsupportedCapability
+	if record.TaskID != "" || record.MessageID == "" {
+		return c.Get(ctx, record)
+	}
+	if _, err := c.check(record); err != nil {
+		return keep(record), err
+	}
+	record.Status = rudy.StatusUnknown
+	_, err := retry.LostResponse(record, rudy.UnsupportedCapability)
+	return keep(record), err
 }
 
 // Stream 送出一次工作並訂閱事件，直到任務結束。名片未宣告串流時不送件。

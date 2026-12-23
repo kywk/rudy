@@ -39,6 +39,38 @@ func (c *Client) Send(ctx context.Context, protocol rudy.Protocol, tenant string
 	return ex.checked(decodeReply(payload))
 }
 
+// Get 查詢原任務一次，不要求歷史訊息。回傳的狀態為 accepted 表示已取得該任務的回覆，
+// 此時即使格式不符，結果仍保留可用的部分。其他狀態的意義同 call，結果為空。
+func (c *Client) Get(ctx context.Context, target rudy.Target, id string) (rudy.Result, rudy.Status, error) {
+	return c.task(ctx, target, id, func(ctx context.Context, t a2aclient.Transport, params a2aclient.ServiceParams) {
+		_, _ = t.GetTask(ctx, params, &sdk.GetTaskRequest{Tenant: target.Tenant, ID: sdk.TaskID(id), HistoryLength: new(int)})
+	})
+}
+
+// Cancel 要求取消原任務一次，回傳值同 Get。
+func (c *Client) Cancel(ctx context.Context, target rudy.Target, id string) (rudy.Result, rudy.Status, error) {
+	return c.task(ctx, target, id, func(ctx context.Context, t a2aclient.Transport, params a2aclient.ServiceParams) {
+		_, _ = t.CancelTask(ctx, params, &sdk.CancelTaskRequest{Tenant: target.Tenant, ID: sdk.TaskID(id)})
+	})
+}
+
+func (c *Client) task(ctx context.Context, target rudy.Target, id string, send func(context.Context, a2aclient.Transport, a2aclient.ServiceParams)) (rudy.Result, rudy.Status, error) {
+	// 識別碼來自來源或保存的紀錄，放入路徑前須確認不會離開核准的端點。
+	if target.Protocol != rudy.A2AJSONRPC && (!segment(target.Tenant) || !segment(id)) {
+		return rudy.Result{}, rudy.StatusNotSent, rudy.EndpointDenied
+	}
+	payload, ex, status, err := c.call(ctx, target.Protocol, send)
+	if err != nil {
+		return rudy.Result{}, status, err
+	}
+	result, ok := decodeTask(payload)
+	if result.TaskID != id {
+		return rudy.Result{}, status, ex.fail(rudy.InvalidResponse, "")
+	}
+	result, err = ex.checked(result, ok)
+	return result, rudy.StatusAccepted, err
+}
+
 // call 執行一次 SDK 請求，回傳成功的回覆原文。HTTP+JSON 為整份本文，JSON-RPC 為 result。
 // 失敗時 Status 說明送件結果：not_sent、rejected 或 unknown。
 //
