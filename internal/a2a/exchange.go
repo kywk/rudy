@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
 	"net/http/httptrace"
 
@@ -21,6 +22,9 @@ type exchange struct {
 	header http.Header
 	body   []byte
 	err    error // 傳輸或讀取本文的錯誤，status 非零時表示本文不完整。
+
+	streaming bool
+	events    io.ReadCloser // 已開啟的事件串流，由 Stream 讀取及關閉。
 }
 
 type exchangeKey struct{}
@@ -31,7 +35,8 @@ func observe(ctx context.Context) (context.Context, *exchange) {
 	return context.WithValue(ctx, exchangeKey{}, ex), ex
 }
 
-// recorder 先讀完本文再交給 SDK，僅適用非串流請求。
+// recorder 先讀完本文再交給 SDK。事件串流不緩存，直接留給 Stream 讀取，
+// SDK 只看到空白本文，因為它的事件不保留原文，也無法區分正常結束與截斷。
 type recorder struct{ base http.RoundTripper }
 
 func record(client *http.Client) *http.Client {
@@ -51,6 +56,10 @@ func (r recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	ex.status, ex.header = resp.StatusCode, resp.Header
+	if mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); ex.streaming && ex.status/100 == 2 && mediaType == "text/event-stream" {
+		ex.events, resp.Body = resp.Body, http.NoBody
+		return resp, nil
+	}
 	ex.body, ex.err = io.ReadAll(resp.Body)
 	resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(ex.body))
@@ -83,22 +92,32 @@ func (ex *exchange) payload(ctx context.Context, protocol rudy.Protocol) ([]byte
 	case protocol != rudy.A2AJSONRPC:
 		return ex.body, rudy.StatusUnknown, nil
 	}
+	return ex.rpcResult(ex.body)
+}
+
+// rpcResult 取出 JSON-RPC 的 result 原文，或分類其錯誤。
+func (ex *exchange) rpcResult(body []byte) ([]byte, rudy.Status, error) {
 	var in rpcReply
-	if json.Unmarshal(ex.body, &in) != nil || (in.Error == nil) == absent(in.Result) {
+	if json.Unmarshal(body, &in) != nil || (in.Error == nil) == absent(in.Result) {
 		return nil, rudy.StatusUnknown, ex.fail(rudy.InvalidResponse, "")
 	}
 	if in.Error == nil {
 		return in.Result, rudy.StatusUnknown, nil
 	}
-	reason := rpcReasons[in.Error.Code]
+	status, err := ex.fault(rpcReasons[in.Error.Code])
+	return nil, status, err
+}
+
+// fault 分類成功狀態碼下的錯誤物件。只有具名且指出請求問題的錯誤可確認來源未執行。
+func (ex *exchange) fault(reason string) (rudy.Status, error) {
 	kind, named := faults[reason]
 	switch {
 	case !named:
-		return nil, rudy.StatusUnknown, ex.fail(rudy.Unavailable, reason)
+		return rudy.StatusUnknown, ex.fail(rudy.Unavailable, reason)
 	case kind == rudy.InvalidResponse:
-		return nil, rudy.StatusUnknown, ex.fail(kind, reason)
+		return rudy.StatusUnknown, ex.fail(kind, reason)
 	}
-	return nil, rudy.StatusRejected, ex.fail(kind, reason)
+	return rudy.StatusRejected, ex.fail(kind, reason)
 }
 
 // checked 為格式不符的回覆補上來源資訊。

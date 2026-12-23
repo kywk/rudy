@@ -55,8 +55,7 @@ func (c *Client) Cancel(ctx context.Context, target rudy.Target, id string) (rud
 }
 
 func (c *Client) task(ctx context.Context, target rudy.Target, id string, send func(context.Context, a2aclient.Transport, a2aclient.ServiceParams)) (rudy.Result, rudy.Status, error) {
-	// 識別碼來自來源或保存的紀錄，放入路徑前須確認不會離開核准的端點。
-	if target.Protocol != rudy.A2AJSONRPC && (!segment(target.Tenant) || !segment(id)) {
+	if !contained(target, id) {
 		return rudy.Result{}, rudy.StatusNotSent, rudy.EndpointDenied
 	}
 	payload, ex, status, err := c.call(ctx, target.Protocol, send)
@@ -71,18 +70,31 @@ func (c *Client) task(ctx context.Context, target rudy.Target, id string, send f
 	return result, rudy.StatusAccepted, err
 }
 
+// contained 核對來自來源或保存紀錄的識別碼，放入路徑後不會離開核准的端點。
+func contained(target rudy.Target, id string) bool {
+	return target.Protocol == rudy.A2AJSONRPC || segment(target.Tenant) && segment(id)
+}
+
 // call 執行一次 SDK 請求，回傳成功的回覆原文。HTTP+JSON 為整份本文，JSON-RPC 為 result。
 // 失敗時 Status 說明送件結果：not_sent、rejected 或 unknown。
 //
 // send 不回傳 SDK 的結果與錯誤。SDK 會把 data 數值轉為浮點數，錯誤也含來源原文，
 // 因此一律依 exchange 記下的狀態碼與本文判斷。
 func (c *Client) call(ctx context.Context, protocol rudy.Protocol, send func(context.Context, a2aclient.Transport, a2aclient.ServiceParams)) ([]byte, *exchange, rudy.Status, error) {
-	transport := c.rest
-	if protocol == rudy.A2AJSONRPC {
-		transport = c.rpc
-	}
 	ctx, ex := observe(ctx)
-	send(ctx, transport, a2aclient.ServiceParams{sdk.SvcParamVersion: {string(sdk.Version)}})
+	send(ctx, c.transport(protocol), version())
 	payload, status, err := ex.payload(ctx, protocol)
 	return payload, ex, status, err
+}
+
+func (c *Client) transport(protocol rudy.Protocol) a2aclient.Transport {
+	if protocol == rudy.A2AJSONRPC {
+		return c.rpc
+	}
+	return c.rest
+}
+
+// version 是每次請求都要帶的協定版本，SDK 的傳輸不會自動加入。
+func version() a2aclient.ServiceParams {
+	return a2aclient.ServiceParams{sdk.SvcParamVersion: {string(sdk.Version)}}
 }
