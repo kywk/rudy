@@ -1,0 +1,106 @@
+package rudy
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"net/http"
+	"time"
+)
+
+type SourceKind string
+
+const (
+	SourceModel SourceKind = "model"
+	SourceAgent SourceKind = "agent"
+	SourceCorgi SourceKind = "corgi"
+)
+
+type Protocol string
+
+const (
+	ChatCompletions Protocol = "chat_completions"
+	Responses       Protocol = "responses"
+	A2AHTTPJSON     Protocol = "a2a_http_json"
+	A2AJSONRPC      Protocol = "a2a_json_rpc"
+)
+
+type ReceiptPolicy string
+
+const (
+	ReceiptRequired  ReceiptPolicy = "required"
+	ReceiptIfPresent ReceiptPolicy = "if_present"
+	ReceiptDisabled  ReceiptPolicy = "disabled"
+)
+
+// Source 只描述選定來源。Endpoint 為模型端點、核准的 Agent 端點或 Gateway。
+// 設定不得存放明文憑證。未指定回條政策時 Corgi 要求回條，
+// 直連 Agent 有回條才驗證，模型不適用。
+type Source struct {
+	ID             string
+	Version        string
+	Kind           SourceKind
+	Endpoint       string
+	Protocol       Protocol
+	Model          string
+	Corgi          *CorgiConfig
+	CardTrust      CardTrust
+	CredentialRef  string
+	APIKeyHeader   string
+	ReceiptPolicy  ReceiptPolicy
+	Network        NetworkPolicy
+	Timeouts       Timeouts
+	MaxReadRetries *int    // nil 預設額外兩次，指向 0 停用。僅適用可重試的唯讀操作。
+	Runtime        Runtime `json:"-"`
+}
+
+// CorgiConfig 使用既有 ProjectID，或指定 ParentProjectID 與 ExternalProjectID。
+// 指定母專案不代表授權建立子專案。
+type CorgiConfig struct {
+	ProjectID         string
+	ParentProjectID   string
+	ExternalProjectID string
+	Alias             string
+}
+
+// CardTrust 用於直連 Agent。未指定簽章金鑰或摘要時僅信任核准端點。
+// Corgi 另依受信任 Gateway 的金鑰驗證。
+type CardTrust struct {
+	SigningKeyRef string
+	Digest        string
+}
+
+// NetworkPolicy 的允許清單接受主機名稱、IP 或 CIDR。
+// 內網 HTTP 需逐一核准端點，代理與自訂傳輸仍受目的地限制。
+type NetworkPolicy struct {
+	Allowlist            []string
+	PrivateHTTPEndpoints []string
+	ProxyURL             string
+	Headers              http.Header // 僅限非機密標頭。
+}
+
+// CredentialResolver 只在需要送出請求時依參照取得憑證。
+type CredentialResolver interface {
+	Resolve(ctx context.Context, ref string) (string, error)
+}
+
+// Runtime 由消費端在程序內注入，不屬於可保存的來源設定。
+type Runtime struct {
+	Credentials       CredentialResolver
+	RootCAs           *x509.CertPool
+	ClientCertificate *tls.Certificate
+	Transport         http.RoundTripper
+	Observer          Observer
+}
+
+// Timeouts 的零值使用各操作預設值。等待期限由消費端提供，
+// 呼叫端 context 的期限較早時優先。
+type Timeouts struct {
+	Connect    time.Duration // 10 秒
+	Discover   time.Duration // 30 秒
+	Query      time.Duration // 30 秒
+	Inference  time.Duration // 120 秒
+	Send       time.Duration // 30 秒
+	StreamIdle time.Duration // 60 秒
+	Wait       time.Duration
+}
