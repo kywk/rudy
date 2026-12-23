@@ -552,7 +552,22 @@ func TestRequiredExtension(t *testing.T) {
 		each(t, func(t *testing.T, b binding) {
 			f := newFake(t, b)
 			f.editCard(extensions(false, true))
-			sendFailsOnCard(t, f, newClient(t, needCard(f.source())), rudy.UnsupportedCapability)
+			client := newClient(t, needCard(f.source()))
+			// 必要擴充不影響探索與連線檢查。
+			if _, err := client.Discover(testContext(t)); err != nil {
+				t.Errorf("Discover: %v", err)
+			}
+			if err := client.CheckConnection(testContext(t)); err != nil {
+				t.Errorf("CheckConnection: %v", err)
+			}
+			sendFailsOnCard(t, f, client, rudy.UnsupportedCapability)
+
+			// 繫結已指定的 Client 探索後同樣套用。
+			client = newClient(t, f.source())
+			if _, err := client.Discover(testContext(t)); err != nil {
+				t.Errorf("Discover: %v", err)
+			}
+			sendFailsOnCard(t, f, client, rudy.UnsupportedCapability)
 		})
 	})
 	t.Run("選用", func(t *testing.T) {
@@ -624,5 +639,28 @@ func TestInputModesIncludeDefaults(t *testing.T) {
 	card, err := newClient(t, f.source()).Discover(testContext(t))
 	if err != nil || !slices.Contains(card.InputModes, "application/x-synthetic") {
 		t.Errorf("InputModes=%v err=%v", card.InputModes, err)
+	}
+}
+
+// InputModes 為預設值加各技能類型，去除重複。
+func TestInputModesUnion(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, httpJSON)
+	f.editCard(func(doc map[string]any) {
+		skill := func(id string, modes ...string) map[string]any {
+			return map[string]any{"id": id, "name": "n", "description": "d", "tags": []any{"t"}, "inputModes": modes}
+		}
+		doc["defaultInputModes"] = []any{"text/plain", "application/json"}
+		doc["skills"] = []any{skill("a", "image/png", "text/plain"), skill("b", "image/png", "application/pdf")}
+	})
+	card, err := newClient(t, f.source()).Discover(testContext(t))
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	got := slices.Clone(card.InputModes)
+	slices.Sort(got)
+	want := []string{"application/json", "application/pdf", "image/png", "text/plain"}
+	if !slices.Equal(got, want) {
+		t.Errorf("InputModes = %v，預期 %v", card.InputModes, want)
 	}
 }

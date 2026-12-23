@@ -168,6 +168,9 @@ func TestDiscover(t *testing.T) {
 		if got := f.last(t, opCard); got.method != http.MethodGet || got.path != wellKnown || got.query != "" {
 			t.Errorf("名片請求 %s %s?%s", got.method, got.path, got.query)
 		}
+		if got := f.last(t, opCard).header.Get("Authorization"); got != "Bearer "+secretKey {
+			t.Errorf("名片請求須使用來源憑證，Authorization = %q", got)
+		}
 	})
 }
 
@@ -456,9 +459,14 @@ func TestCustomRootCAAndHeaders(t *testing.T) {
 			t.Fatalf("Send: %v", err)
 		}
 		f.assertCounts(t, 1, 1, 0, 0)
-		h := f.last(t, opSend).header
-		if h.Get("X-Synthetic-Key") != secretKey || h.Get("Authorization") != "" || h.Get("X-Synthetic-Tenant") != "synthetic-header" {
-			t.Errorf("送件標頭不符：%v", h)
+		for _, op := range []opKind{opCard, opSend} {
+			h := f.last(t, op).header
+			if h.Get("X-Synthetic-Key") != secretKey || h.Get("Authorization") != "" {
+				t.Errorf("%s 憑證標頭不符：%v", op, h)
+			}
+		}
+		if h := f.last(t, opSend).header; h.Get("X-Synthetic-Tenant") != "synthetic-header" {
+			t.Errorf("缺少自訂標頭：%v", h)
 		}
 	})
 }
@@ -559,4 +567,84 @@ func TestInterfaceURLIgnoresTrailingSlashAndHostCase(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestCardFetchRevokedCredential(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, httpJSON)
+	source := needCard(f.source())
+	creds(source).revoke(credRef)
+	sendFailsOnCard(t, f, newClient(t, source), rudy.AuthenticationFailed)
+	f.assertNoConnections(t)
+}
+
+// 有已核對的名片時一律套用，即使繫結已指定、不需要名片。
+func TestSendAppliesVerifiedCard(t *testing.T) {
+	t.Parallel()
+	each(t, func(t *testing.T, b binding) {
+		f := newFake(t, b)
+		f.editCard(func(doc map[string]any) {
+			doc["supportedInterfaces"] = []any{tenantIface(f.endpoint(), b.card, "synthetic-tenant")}
+		})
+		source := f.source()
+		client := newClient(t, source)
+		ctx := testContext(t)
+		attachment := newRequest()
+		attachment.Attachments = []rudy.Attachment{{Name: "a.png", MediaType: "image/png", Data: []byte("x")}}
+
+		// 尚無名片：不取名片、沒有租戶、不檢查附件類型。
+		if _, err := client.Send(ctx, attachment); err != nil {
+			t.Fatalf("Send: %v", err)
+		}
+		f.assertCounts(t, 0, 1, 0, 0)
+		if c := f.last(t, opSend); c.tenant != "" {
+			t.Errorf("沒有名片卻帶租戶 %q", c.tenant)
+		}
+
+		if _, err := client.Discover(ctx); err != nil {
+			t.Fatalf("Discover: %v", err)
+		}
+		verify := func() {
+			t.Helper()
+			res, err := client.Send(ctx, newRequest())
+			if err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			assertRecord(t, res, wantRecord(source, newRequest(), taskID, "synthetic-tenant", b.protocol, rudy.StatusAccepted))
+			if c := f.last(t, opSend); c.tenant != "synthetic-tenant" {
+				t.Errorf("租戶 %q", c.tenant)
+			}
+			res, err = client.Send(ctx, attachment)
+			assertKinds(t, err, rudy.UnsupportedCapability)
+			assertStatus(t, res.Status, rudy.StatusNotSent)
+		}
+		verify()
+
+		// Discover 失敗不作廢先前已核對的名片。
+		f.onCard(func(c *call) { c.plain(403) })
+		if _, err := client.Discover(ctx); !errors.Is(err, rudy.PermissionDenied) {
+			t.Errorf("Discover: %v", err)
+		}
+		if err := client.CheckConnection(ctx); !errors.Is(err, rudy.PermissionDenied) {
+			t.Errorf("CheckConnection: %v", err)
+		}
+		verify()
+		f.assertCounts(t, 3, 3, 0, 0)
+	})
+}
+
+// HTTP+JSON 以租戶組路徑，含 . 或 .. 段落的租戶不得送件。
+func TestTenantPathSegments(t *testing.T) {
+	t.Parallel()
+	for name, tenant := range map[string]string{"點": ".", "兩點": "..", "中段兩點": "a/../b", "中段單點": "a/./b"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFake(t, httpJSON)
+			f.editCard(func(doc map[string]any) {
+				doc["supportedInterfaces"] = []any{tenantIface(f.endpoint(), httpJSON.card, tenant)}
+			})
+			sendFailsOnCard(t, f, newClient(t, needCard(f.source())), rudy.EndpointDenied)
+			f.assertCounts(t, len(f.ops(opCard)), 0, 0, 0)
+		})
+	}
 }
