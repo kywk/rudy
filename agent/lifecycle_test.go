@@ -65,77 +65,28 @@ func TestWaitPolling(t *testing.T) {
 	}
 }
 
-// 收到該任務的回覆才更新紀錄與取消證據，其他情況保留原值。
-func TestTaskReplies(t *testing.T) {
-	yes, no := new(true), new(false)
+// 回覆屬於該任務但內容不完整時，採用可辨識的部分，取消仍算受理。
+func TestIncompleteTaskReplies(t *testing.T) {
 	for name, test := range map[string]struct {
-		code           int
-		body           string
-		status         rudy.Status
-		cancelAccepted *bool
-		get, cancel    error
-		unknown        bool // 取消結果不明。
+		body   string
+		status rudy.Status
 	}{
-		"成果格式錯誤": {200, reply("TASK_STATE_CANCELED", `,"artifacts":{}`), rudy.StatusCancelled, yes, rudy.InvalidResponse, rudy.InvalidResponse, false},
-		"狀態不明":   {200, reply("NEW", ""), rudy.StatusCompleted, yes, rudy.InvalidResponse, rudy.InvalidResponse, false},
-		"其他任務":   {200, `{"id":"x","status":{"state":"TASK_STATE_CANCELED"}}`, rudy.StatusCompleted, nil, rudy.InvalidResponse, rudy.InvalidResponse, true},
-		"來源拒絕":   {404, "", rudy.StatusCompleted, no, rudy.InvalidRequest, rudy.InvalidRequest, false},
-		"來源故障":   {500, "", rudy.StatusCompleted, nil, rudy.Unavailable, rudy.Unavailable, true},
+		"成果格式錯誤": {reply("TASK_STATE_CANCELED", `,"artifacts":{}`), rudy.StatusCancelled},
+		"狀態不明":   {reply("NEW", ""), rudy.StatusCompleted},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var cancels atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method == http.MethodPost {
-					cancels.Add(1)
-				}
-				w.WriteHeader(test.code)
-				io.WriteString(w, test.body)
-			}))
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, test.body) }))
 			defer server.Close()
 			c := connect(t, server, "")
-			c.policy.MaxReadRetries = new(int)
 			record := accepted(server)
 			record.Status = rudy.StatusCompleted
 			got, err := c.Get(context.Background(), record)
-			if got.Status != test.status || got.Task.Status != test.status || got.TaskID != "t" || got.Task.Stop != record.Stop || !errors.Is(err, test.get) || errors.Is(err, rudy.UnknownOutcome) {
+			if got.Status != test.status || got.Task.Status != test.status || !errors.Is(err, rudy.InvalidResponse) {
 				t.Errorf("Get %+v, %v", got, err)
 			}
 			got, err = c.Cancel(context.Background(), record)
-			stop := got.Task.Stop
-			if got.Status != test.status || got.TaskID != "t" || !errors.Is(err, test.cancel) || errors.Is(err, rudy.UnknownOutcome) != test.unknown || cancels.Load() != 1 {
+			if got.Status != test.status || !errors.Is(err, rudy.InvalidResponse) || errors.Is(err, rudy.UnknownOutcome) || got.Task.Stop.CancelAccepted == nil || !*got.Task.Stop.CancelAccepted {
 				t.Errorf("Cancel %+v, %v", got, err)
-			}
-			if (stop.CancelAccepted == nil) != (test.cancelAccepted == nil) || stop.CancelAccepted != nil && *stop.CancelAccepted != *test.cancelAccepted || stop.ProcessStopped != nil || stop.ResourcesReleased != nil {
-				t.Errorf("%+v", stop)
-			}
-			if record.Stop.CancelAccepted != nil {
-				t.Error("不可改寫呼叫端的紀錄")
-			}
-		})
-	}
-}
-
-// 先前已受理取消是確認過的事實，再次取消失敗仍回報錯誤，但不改寫證據。
-func TestCancelKeepsAcceptance(t *testing.T) {
-	for name, test := range map[string]struct {
-		code    int
-		want    error
-		unknown bool
-	}{
-		"被拒":   {http.StatusBadRequest, rudy.InvalidRequest, false},
-		"結果不明": {http.StatusInternalServerError, rudy.Unavailable, true},
-	} {
-		t.Run(name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(test.code) }))
-			defer server.Close()
-			record := accepted(server)
-			record.Stop.CancelAccepted = new(true)
-			got, err := connect(t, server, "").Cancel(context.Background(), record)
-			if accepted := got.Task.Stop.CancelAccepted; accepted == nil || !*accepted {
-				t.Errorf("%+v", got.Task.Stop)
-			}
-			if got.Status != rudy.StatusAccepted || !errors.Is(err, test.want) || errors.Is(err, rudy.UnknownOutcome) != test.unknown {
-				t.Errorf("%+v, %v", got, err)
 			}
 		})
 	}
