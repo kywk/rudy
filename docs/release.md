@@ -13,9 +13,11 @@ Rudy 使用獨立 Git 儲存庫，所有套件依[單一模組決策](adr/0008-s
 | `agent/` | Agent 送件、查件、等待、取消及查回 |
 | `corgi/` | Corgi 專案、探索與官方 SDK 整合 |
 | `internal/` | 傳輸、OpenAI 相容協定、A2A、驗證、重試及觀測實作 |
+| `observe/` | 選用的 slog 觀測器，OpenTelemetry 位於 `observe/otelobserve/` |
+| `rudytest/` | 供消費端測試匯入的三種模擬服務與故障案例 |
 | `examples/`、`tests/`、`docs/` | 使用範例、測試案例與契約文件 |
 
-消費端可重用的測試工具須能從其他專案的測試程式引入。正式執行路徑不載入模擬服務或批次升級工具。測試套件與維護命令的確切名稱留待實作定案。
+消費端的測試程式可直接匯入 [`rudytest`](../rudytest/server.go)，用法見[測試範例](../examples/rudytest/consumer_test.go)。正式執行路徑不載入模擬服務或批次升級工具。維護命令的確切名稱留待實作定案。
 
 ## Go 版本與相依套件
 

@@ -97,6 +97,17 @@ Rudy 提供可用 Go `errors.Is` 判斷的錯誤類別。來源有提供時，�
 
 消費端可透過共用 Observer 介面選用 Go `slog`、OpenTelemetry 追蹤與指標、自訂觀測器，或停用觀測。核心函式庫不強制依賴監控平台，也不自行啟動監控伺服器。
 
+將觀測器設在 `Source.Runtime.Observer`，再建立管道用戶端。每次公開操作只觀測一次，重試次數累計在同一筆。用法見[觀測範例](../examples/observe/observe.go)，欄位與屬性名稱見[觀測約定](tracking/p5.md#觀測約定)。
+
+| 方式 | 設定 |
+| --- | --- |
+| slog | [`observe.Slog(logger)`](../observe/observe.go) |
+| OpenTelemetry | [`otelobserve.New(traces, metrics)`](../observe/otelobserve/otelobserve.go)，提供者與匯出器由消費端管理，傳入 nil 即停用該項 |
+| 自訂 | 實作 `rudy.Observer`。以 `observe.Multi` 合併多個 |
+| 停用 | 不設定 `Observer` |
+
+觀測器在操作回傳前同步執行，需自行避免長時間阻塞，並支援並行呼叫。
+
 啟用診斷時，預設採以下記錄範圍。
 
 | 預設可記錄 | 預設排除 |
