@@ -1,0 +1,67 @@
+package agent
+
+import (
+	"context"
+
+	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/a2a"
+	"github.com/kywk/rudy/internal/retry"
+)
+
+// fetchCard 每次重新取得名片，核對成功後供送件沿用。
+func (c *Client) fetchCard(ctx context.Context) (*a2a.Card, error) {
+	if c.cardErr != nil {
+		return nil, c.cardErr
+	}
+	var card a2a.Card
+	err := c.policy.Do(ctx, retry.Discover, func(ctx context.Context) (err error) {
+		card, err = c.cards.Fetch(ctx)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	c.card.Store(&card)
+	return &card, nil
+}
+
+// prepare 核對請求與名片並固定目的地。失敗時尚未送件。
+func (c *Client) prepare(ctx context.Context, req rudy.Request) (rudy.Target, error) {
+	target := rudy.Target{Kind: rudy.SourceAgent, Protocol: c.source.Protocol, Endpoint: c.source.Endpoint}
+	if err := a2a.Validate(req); err != nil {
+		return target, err
+	}
+	card := c.card.Load()
+	if card == nil && (c.source.Protocol == "" || c.source.CardTrust != rudy.CardTrust{}) {
+		var err error
+		if card, err = c.fetchCard(ctx); err != nil {
+			return target, err
+		}
+	}
+	if card == nil {
+		return target, nil
+	}
+	if card.Extensions {
+		return target, &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "agent requires protocol extensions"}
+	}
+	if !card.Accepts(req.Attachments) {
+		return target, &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "attachment type is not supported"}
+	}
+	target.Protocol, target.Tenant = card.Protocol, card.Tenant
+	return target, nil
+}
+
+// settle 為送件結果附上任務紀錄。未送件與立即訊息沒有紀錄。
+func (c *Client) settle(result rudy.Result, err error, target rudy.Target, req rudy.Request) (rudy.Result, error) {
+	if result.Status == rudy.StatusNotSent || result.TaskID == "" && err == nil {
+		return result, err
+	}
+	record := rudy.TaskRecord{RequestID: req.RequestID, SourceID: c.source.ID, SourceVersion: c.source.Version,
+		Target: target, MessageID: req.MessageID, TaskID: result.TaskID, Status: result.Status}
+	if result.Status == rudy.StatusUnknown {
+		// 在 Policy.Do 之外補上 UnknownOutcome，分類不保留合併後的取消錯誤。
+		_, err = retry.LostResponse(record, err)
+	}
+	result.Task = &record
+	return result, err
+}
