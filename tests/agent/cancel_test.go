@@ -244,24 +244,27 @@ func TestCancelNotSent(t *testing.T) {
 	})
 }
 
+// 3xx 不跟隨，來源可能已處理，屬結果不明。
 func TestCancelRedirectIsNotFollowed(t *testing.T) {
 	t.Parallel()
-	each(t, func(t *testing.T, b binding) {
-		trap, f := newFake(t, b), newFake(t, b)
-		f.on(func(c *call) { http.Redirect(c.w, c.r, trap.endpoint()+"/tasks/x:cancel", 307) })
-		source := f.source()
-		source.Network.PrivateHTTPEndpoints = append(source.Network.PrivateHTTPEndpoints, trap.endpoint())
-		res, err := newClient(t, source).Cancel(testContext(t), savedRecord(source, rudy.StatusAccepted))
-		if !errors.Is(err, rudy.EndpointDenied) {
-			t.Errorf("err = %v", err)
-		}
-		assertStatus(t, res.Status, rudy.StatusAccepted)
-		if res.Task != nil && res.Task.Stop.CancelAccepted != nil && *res.Task.Stop.CancelAccepted {
-			t.Error("轉址不得當成已受理")
-		}
-		f.assertCounts(t, 0, 0, 0, 1)
-		trap.assertNoConnections(t)
-	})
+	for _, code := range []int{301, 302, 303, 307, 308} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			t.Parallel()
+			each(t, func(t *testing.T, b binding) {
+				trap, f := newFake(t, b), newFake(t, b)
+				f.on(func(c *call) { http.Redirect(c.w, c.r, trap.endpoint()+"/tasks/x:cancel", code) })
+				source := f.source()
+				source.Network.PrivateHTTPEndpoints = append(source.Network.PrivateHTTPEndpoints, trap.endpoint())
+				record := savedRecord(source, rudy.StatusAccepted)
+				res, err := newClient(t, source).Cancel(testContext(t), record)
+				assertKinds(t, err, rudy.EndpointDenied, rudy.UnknownOutcome)
+				assertKept(t, res, record)
+				assertCancelEvidence(t, res, nil)
+				f.assertCounts(t, 0, 0, 0, 1)
+				trap.assertNoConnections(t)
+			})
+		})
+	}
 }
 
 // 先前已確認受理取消，之後被拒、結果不明或未送出都保留 true。
@@ -274,6 +277,7 @@ func TestCancelKeepsEarlierAcceptance(t *testing.T) {
 			"不明":   status(503),
 			"斷線":   func(c *call) { c.drop() },
 			"無法解析": func(c *call) { c.ok(`{}`) },
+			"轉址":   func(c *call) { http.Redirect(c.w, c.r, "/elsewhere", 307) },
 		} {
 			f := newFake(t, b)
 			f.on(h)

@@ -76,6 +76,9 @@ const (
 	opGet    opKind = "get"
 	opCancel opKind = "cancel"
 	opOther  opKind = "other"
+
+	opStream    opKind = "stream"
+	opSubscribe opKind = "subscribe"
 )
 
 // call 是一次收到的請求。handler 由請求內容判斷繫結，回覆方法依繫結包裝。
@@ -202,6 +205,10 @@ func (c *call) classify(cardPath string) {
 			c.op, c.taskID = opGet, params.ID
 		case "CancelTask":
 			c.op, c.taskID = opCancel, params.ID
+		case "SendStreamingMessage":
+			c.op = opStream
+		case "SubscribeToTask":
+			c.op, c.taskID = opSubscribe, params.ID
 		}
 		return
 	}
@@ -221,6 +228,11 @@ func (c *call) classify(cardPath string) {
 	}
 	last := len(segments) - 1
 	switch {
+	case segments[last] == "message:stream" && c.method == http.MethodPost && last <= 1:
+		c.op = opStream
+		if last == 1 {
+			c.tenant = segments[0]
+		}
 	case segments[last] == "message:send" && c.method == http.MethodPost && last <= 1:
 		c.op = opSend
 		if last == 1 {
@@ -230,9 +242,11 @@ func (c *call) classify(cardPath string) {
 		if last == 2 {
 			c.tenant = segments[0]
 		}
-		if id, cancel := strings.CutSuffix(segments[last], ":cancel"); cancel && c.method == http.MethodPost {
+		if id, ok := strings.CutSuffix(segments[last], ":subscribe"); ok && (c.method == http.MethodPost || c.method == http.MethodGet) {
+			c.op, c.taskID = opSubscribe, id
+		} else if id, cancel := strings.CutSuffix(segments[last], ":cancel"); cancel && c.method == http.MethodPost {
 			c.op, c.taskID = opCancel, id
-		} else if !strings.HasSuffix(segments[last], ":subscribe") && c.method == http.MethodGet {
+		} else if c.method == http.MethodGet {
 			c.op, c.taskID = opGet, segments[last]
 		}
 	}
@@ -367,9 +381,24 @@ func (f *fake) assertCounts(t *testing.T, cards, sends, gets, cancels int) {
 	for _, c := range f.ops() {
 		got[c.op]++
 	}
-	for op, want := range map[opKind]int{opCard: cards, opSend: sends, opGet: gets, opCancel: cancels, opOther: 0} {
+	for op, want := range map[opKind]int{opCard: cards, opSend: sends, opGet: gets, opCancel: cancels, opStream: 0, opSubscribe: 0, opOther: 0} {
 		if got[op] != want {
 			t.Errorf("%s 請求 %d 次，預期 %d 次", op, got[op], want)
+		}
+	}
+}
+
+// assertStreamCounts 核對名片、串流送件與訂閱次數，其他操作一律不得出現。
+func (f *fake) assertStreamCounts(t *testing.T, cards, streams, subscribes int) {
+	t.Helper()
+	got := map[opKind]int{}
+	for _, c := range f.ops() {
+		got[c.op]++
+	}
+	want := map[opKind]int{opCard: cards, opStream: streams, opSubscribe: subscribes, opSend: 0, opGet: 0, opCancel: 0, opOther: 0}
+	for op, n := range want {
+		if got[op] != n {
+			t.Errorf("%s 請求 %d 次，預期 %d 次", op, got[op], n)
 		}
 	}
 }
