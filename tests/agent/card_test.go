@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -525,17 +526,25 @@ func TestConcurrentSend(t *testing.T) {
 // localhostFake 在 localhost 的兩個位址族同時接聽同一埠。
 func localhostFake(t *testing.T, b binding) (*fake, string) {
 	t.Helper()
-	f := newFake(t, b)
-	_, port, err := net.SplitHostPort(f.server.Listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
+	for range 10 {
+		f := newFake(t, b)
+		_, port, err := net.SplitHostPort(f.server.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		v6, err := net.Listen("tcp", "[::1]:"+port)
+		if errors.Is(err, syscall.EADDRINUSE) {
+			continue // 其他程式占用同一埠時，連線會落到該程式。
+		}
+		if err == nil {
+			server := &http.Server{Handler: f.server.Config.Handler, ErrorLog: quiet}
+			go server.Serve(v6)
+			t.Cleanup(func() { server.Close() })
+		}
+		return f, "http://localhost:" + port
 	}
-	if v6, err := net.Listen("tcp", "[::1]:"+port); err == nil {
-		server := &http.Server{Handler: f.server.Config.Handler, ErrorLog: quiet}
-		go server.Serve(v6)
-		t.Cleanup(func() { server.Close() })
-	}
-	return f, "http://localhost:" + port
+	t.Fatal("找不到兩個位址族皆可用的埠")
+	return nil, ""
 }
 
 func TestInterfaceURLIgnoresTrailingSlashAndHostCase(t *testing.T) {
