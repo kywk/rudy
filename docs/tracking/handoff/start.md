@@ -1,34 +1,30 @@
 # Rudy 開發 PM 交接
 
-**下一批為 P3 外部 Agent，先開 RU-10，可並行 RU-17 與 RU-18。** P0、P1、P2 已完成。2026-12-23 的[任務卡](../tasks.md)共 9 張完成、3 張可開工、1 張受阻、14 張待前置。
+**下一批可並行 RU-17 觀測與 RU-18 測試工具。P4 受管 Agent 等待 Corgi 修正合回並推送。** P0～P3 已完成。2026-12-23 的[任務卡](../tasks.md)共 12 張完成、2 張可開工、1 張受阻、12 張待前置。
 
 ## 一句啟動指令
 
 ```text
-請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，從 RU-10 開始，依交接規則透過 Herdr 派工、平行開發與獨立驗收，完成 P3（RU-10～RU-12）後合回原分支、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
+請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，並行 RU-17 與 RU-18，依交接規則透過 Herdr 派工、平行開發與獨立驗收，完成後合回原分支、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
 ```
+
+Corgi 修正已合回並推送時，改從 RU-13 固定版本開始，接著開 RU-14。
 
 ## 接手基準
 
-- P2 已合回本機 `main`，提交與結果見 [P2 紀錄](../p2.md)。工作樹、暫存分支、測試產物與子代理對話均已清理。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
-- 依[專案規範](../../../AGENTS.md)讀[產品規格](../../requirements/spec.md)、[架構](../../architecture/overview.md)與[本批任務卡](../tasks.md#p3-外部-agent)。沿用 [Q1～Q48](../../requirements/decisions.md)，Q36 的最低版本為 Go 1.26.0。
-- 可重用 `internal/transport`、`internal/retry` 與 [P1 使用方式](../../operations.md#管道如何套用期限)。[`model`](../../../model/client.go) 與 `internal/openai` 可作為管道分層、送件狀態判斷和串流期限的參考。統一執行器屬 RU-16。
+- P3 已合回本機 `main`，提交與結果見 [P3 紀錄](../p3.md)。Rudy 的工作樹、暫存分支、測試產物與子代理對話均已清理。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
+- 依[專案規範](../../../AGENTS.md)讀[產品規格](../../requirements/spec.md)、[架構](../../architecture/overview.md)與[任務卡](../tasks.md)。沿用 [Q1～Q48](../../requirements/decisions.md)，Q36 的最低版本為 Go 1.26.0。
+- 可重用 `internal/transport`、`internal/retry` 與 [P1 使用方式](../../operations.md#管道如何套用期限)。[`model`](../../../model/client.go) 與 [`agent`](../../../agent/client.go) 是目前的兩個管道，統一執行器屬 RU-16。
 
-## P3 依序交付
+## 可開工與阻塞
 
-| 順序 | 負責範圍 | 獨立驗收重點 |
-| --- | --- | --- |
-| 1 · [RU-10](../tasks.md#ru-10-外部-a2a-與名片核對) | `internal/a2a/` 的協定用戶端與名片 | A03、A04、A09。兩種繫結都能區分立即訊息與任務，竄改名片或越界目的地不得擴權 |
-| 2 · [RU-11](../tasks.md#ru-11-agent-任務生命週期) | `agent/` 的送件、查件、等待、恢復與取消 | A05、A10、A11。送件至多一次，先交付任務紀錄再等待，缺證不宣告停止 |
-| 3 · [RU-12](../tasks.md#ru-12-agent-事件與中斷恢復) | `agent/` 事件介面、`internal/a2a/` 串流 | A10、A12。斷線沿用原任務，無額外送件 |
+| 工作 | 起點 |
+| --- | --- |
+| [RU-17](../tasks.md#ru-17-用量與觀測) 用量與觀測 | `model` 與 `agent` 都尚未呼叫 `Runtime.Observer` |
+| [RU-18](../tasks.md#ru-18-共用測試工具與故障案例) 測試工具 | 參考 [tests/model](../../../tests/model) 與 [tests/agent](../../../tests/agent) 的模擬端點 |
+| **RU-13 受阻** | 三項修正在 Corgi 本機分支 `fix/sdk-evidence`（`b70e4a97`，工作樹 `~/workspace/worktrees/corgi/sdk-evidence`），已驗收、未推送。由使用者決定合回與推送，之後依 [RC1 對照](../corgi-rc1.md#解除-ru-13-的剩餘條件)固定版本。該工作樹與分支須保留 |
 
-[RU-02 選型](../p0/toolchain.md)驗過 `github.com/a2aproject/a2a-go/v2` v2.9.0，須關閉預設傳輸，注入 Rudy 傳輸，並在 SDK 轉型前保留成果原件。相依由 PM 在實際匯入時加入。
-
-## 平行工作與阻塞
-
-- [RU-17](../tasks.md#ru-17-用量與觀測) 觀測與 [RU-18](../tasks.md#ru-18-共用測試工具與故障案例) 測試工具可並行，不列入 P3 完成條件。RU-18 可參考 [tests/model](../../../tests/model) 的模擬端點。`model` 尚未呼叫 `Runtime.Observer`，由 RU-17 接入。
-- **RU-13 待上游合併，P3 可繼續。** 名片驗證、單次建案與成果原始位元組已在 Corgi 本機分支 `fix/sdk-evidence` 修正並驗收，尚未推送。合回後依 [RC1 對照](../corgi-rc1.md#解除-ru-13-的剩餘條件)固定版本，再開 RU-14。
-- P2 的[未驗項目](../p2.md#未驗與限制)不阻擋 P3。真實模型屬選驗，須另行授權。
+- [P2](../p2.md#未驗與限制) 與 [P3](../p3.md#未驗與限制) 的未驗項目不阻擋上述工作。真實模型與真實 Agent 屬選驗，須另行授權。
 
 ## 派工與收尾
 

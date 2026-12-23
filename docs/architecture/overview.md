@@ -35,7 +35,7 @@ flowchart TD
 | 傳輸與觀測 | 連線前套用來源限制。只對允許的唯讀操作有限重試。診斷輸出採[安全記錄範圍](../operations.md) |
 | 測試與維護 | 外部消費端可引入測試套件。模擬服務、批次升級及報告工具與正式執行入口分離 |
 
-根套件定義契約與注入介面，與傳輸層共用不依賴根套件的 `internal/transport/policy`。模型管道使用官方 `openai-go`，SDK 型別只留在 `internal/openai`，不出現在公開介面。內部傳輸與重試套件引用根套件的型別，兩者彼此獨立。管道實作應依此方向組合，透過介面注入執行器，避免根套件反向匯入管道。以[外部消費端範例](../../examples/contract/consumer.go)驗證只需匯入公開套件。
+根套件定義契約與注入介面，與傳輸層共用不依賴根套件的 `internal/transport/policy`。模型管道使用官方 `openai-go`，SDK 型別只留在 `internal/openai`。Agent 管道使用官方 `a2a-go`，SDK 型別只留在 `internal/a2a`。兩者均不出現在公開介面。內部傳輸與重試套件引用根套件的型別，兩者彼此獨立。管道實作應依此方向組合，透過介面注入執行器，避免根套件反向匯入管道。以[外部消費端範例](../../examples/contract/consumer.go)驗證只需匯入公開套件。
 
 ## 任務從送件到恢復
 

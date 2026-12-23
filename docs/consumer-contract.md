@@ -1,6 +1,6 @@
 # 消費端呼叫契約
 
-本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。直連模型已由 [`model`](../model/client.go) 套件提供，其他管道與統一執行入口依[任務卡](tracking/tasks.md)分批交付。用語見[領域詞彙](../GLOSSARY.md)。
+本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。直連模型與外部 Agent 已由 [`model`](../model/client.go)、[`agent`](../agent/client.go) 套件提供，Corgi 與統一執行入口依[任務卡](tracking/tasks.md)分批交付。用語見[領域詞彙](../GLOSSARY.md)。
 
 ## Go 呼叫邊界
 
@@ -156,6 +156,25 @@ reply, err := client.Stream(ctx, model.Request{Request: request, Tools: tools}, 
 | `CheckStatus` | 核對遠端任務的目前狀態 |
 | `ConfirmStop` | 依來源能力分別核對執行程序停止與資源回收 |
 | `Recover` | 當來源支援時，依原訊息識別碼查回任務 |
+
+### 直連 Agent
+
+`agent.New(source)` 只檢查設定。`Protocol` 空白時依名片選擇繫結，`Stream` 一律先取得並核對名片。
+
+```go
+client, err := agent.New(source)
+if err != nil {
+    return err
+}
+result, err := client.Stream(ctx, request, rudy.RunOptions{OnTask: store.Save, OnEvent: show})
+```
+
+- 送件前先以 `MessageID` 保存待確認紀錄，在 `OnTask` 更新任務識別碼。之後中斷時以 `Get`、`Wait` 或 `Subscribe` 接續，不重新送件。
+- 錯誤符合 `rudy.UnknownOutcome` 且沒有任務識別碼時，A2A 1.0 無法查回，須由人員確認。
+- 來源要求補充輸入或授權時，等待與串流會停止，回報 `UnsupportedCapability`，狀態仍為 `accepted`。
+- `Cancel` 至多送出一次，結果不明時先查件。`ConfirmStop` 沒有標準證據可用，不會推定程序已停止。
+
+流程見[任務保存與接續範例](../examples/agent/task.go)，完整約定見 [P3 紀錄](tracking/p3.md#行為約定)。
 
 ### 保存與查回
 
