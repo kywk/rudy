@@ -19,17 +19,21 @@ type operation struct {
 	run  func(context.Context, *model.Client) (model.Response, error)
 }
 
-// Generate 與 Probe 都是推論，錯誤語意與送出次數相同。
+// Generate、Probe 與 Stream 都是推論，錯誤語意與送出次數相同。
+// 使用 stream 的來源須宣告串流能力，其他兩者不受影響。
 var inferences = []operation{
 	{"generate", func(ctx context.Context, c *model.Client) (model.Response, error) {
 		return c.Generate(ctx, textRequest())
 	}},
 	{"probe", func(ctx context.Context, c *model.Client) (model.Response, error) { return c.Probe(ctx) }},
+	{"stream", func(ctx context.Context, c *model.Client) (model.Response, error) {
+		return c.Stream(ctx, textRequest(), func(context.Context, rudy.Event) error { return nil })
+	}},
 }
 
 // failingSource 刻意放寬唯讀重試上限，確認推論仍至多送一次。
 func failingSource(f *fake, p protocol) rudy.Source {
-	source := newSource(f.endpoint(), p.protocol)
+	source := newSource(f.endpoint(), p.protocol, rudy.CapabilityStreaming)
 	source.MaxReadRetries = new(5)
 	return source
 }
@@ -314,7 +318,7 @@ func TestNotSent(t *testing.T) {
 				server := httptest.NewServer(http.NotFoundHandler())
 				endpoint := server.URL + "/deploy/v1"
 				server.Close()
-				resp, err := op.run(t.Context(), newClient(t, newSource(endpoint, p.protocol)))
+				resp, err := op.run(t.Context(), newClient(t, newSource(endpoint, p.protocol, rudy.CapabilityStreaming)))
 				assertStatus(t, resp.Status, rudy.StatusNotSent)
 				assertKinds(t, err, rudy.Unavailable)
 				assertNoLeak(t, err)
@@ -323,7 +327,7 @@ func TestNotSent(t *testing.T) {
 				var served atomic.Int32
 				server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served.Add(1) }))
 				defer server.Close()
-				source := newSource(server.URL+"/deploy/v1", p.protocol)
+				source := newSource(server.URL+"/deploy/v1", p.protocol, rudy.CapabilityStreaming)
 				source.Network.PrivateHTTPEndpoints = nil // 僅適用 HTTP，內網 HTTPS 由 Allowlist 核准。
 				resp, err := op.run(t.Context(), newClient(t, source))
 				assertStatus(t, resp.Status, rudy.StatusNotSent)
@@ -335,7 +339,7 @@ func TestNotSent(t *testing.T) {
 			})
 			t.Run(op.name+"/取憑證失敗", func(t *testing.T) {
 				f := newFake(t, nil)
-				source := newSource(f.endpoint(), p.protocol)
+				source := newSource(f.endpoint(), p.protocol, rudy.CapabilityStreaming)
 				const detail = "synthetic-vault-detail"
 				source.Runtime.Credentials = &resolver{value: func(int) (string, error) {
 					return "", errors.New(detail + " " + secretKey)
@@ -350,7 +354,7 @@ func TestNotSent(t *testing.T) {
 			})
 			t.Run(op.name+"/事先取消", func(t *testing.T) {
 				f := newFake(t, nil)
-				client := newClient(t, newSource(f.endpoint(), p.protocol))
+				client := newClient(t, newSource(f.endpoint(), p.protocol, rudy.CapabilityStreaming))
 				ctx, cancel := context.WithCancel(t.Context())
 				cancel()
 				resp, err := op.run(ctx, client)
