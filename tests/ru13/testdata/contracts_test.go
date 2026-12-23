@@ -1,7 +1,7 @@
 package source_test
 
 import (
-	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -40,9 +40,15 @@ func TestUnsignedRecovery(t *testing.T) {
 			"params":{"lookupByMessageId":true,"retention":"taskLifetime"}
 		}]}}`)
 	})
+	// 未設定金鑰時不驗證名片，Rudy 接入時一律設定。
+	client.CardKeys = &corgi.JWKS{Keys: []corgi.JWK{{Kid: "synthetic", Kty: "OKP", Crv: "Ed25519", X: base64.RawURLEncoding.EncodeToString(make([]byte, 32))}}}
 	ok, err := client.SupportsRecovery(t.Context(), agent)
-	if cards.Load() != 1 || ok {
+	if cards.Load() != 1 || ok || !errors.Is(err, corgi.ErrUnverifiedCard) {
 		t.Fatalf("同源未簽名名片不可授予 recovery，GET=%d recovery=%t err=%v", cards.Load(), ok, err)
+	}
+	// 處理函式會拒絕名片以外的路徑，確認驗證失敗後沒有送出查件。
+	if _, err := client.GetTaskByMessageID(t.Context(), agent, "m1"); cards.Load() != 2 || !errors.Is(err, corgi.ErrUnverifiedCard) {
+		t.Fatalf("未簽名名片不可查件，GET=%d err=%v", cards.Load(), err)
 	}
 }
 
@@ -92,7 +98,7 @@ func TestAgentFields(t *testing.T) {
 
 // 回條摘要對應成果的原始位元組，三條路徑都不可改變數值。
 func TestOutputBytes(t *testing.T) {
-	const data = `{"quantity":9007199254740993}`
+	const data = `{"quantity":9007199254740993,"ratio":1.00}`
 	const task = `{"id":"job","artifacts":[{"parts":[{"data":` + data + `}]}]}`
 	client, agent := syntheticGateway(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -107,26 +113,25 @@ func TestOutputBytes(t *testing.T) {
 		}
 	})
 	body := corgi.Object{"message": corgi.Object{"messageId": "m1"}}
-	for name, call := range map[string]func() (corgi.Object, error){
-		"send": func() (corgi.Object, error) { return client.SendMessage(t.Context(), agent, body) },
-		"get":  func() (corgi.Object, error) { return client.GetTask(t.Context(), agent, "job") },
-		"stream": func() (corgi.Object, error) {
+	for name, call := range map[string]func() (json.RawMessage, error){
+		"send": func() (json.RawMessage, error) { return client.SendMessageRaw(t.Context(), agent, body) },
+		"get":  func() (json.RawMessage, error) { return client.GetTaskRaw(t.Context(), agent, "job") },
+		"stream": func() (json.RawMessage, error) {
 			stream, err := client.StreamMessage(t.Context(), agent, body)
 			if err != nil {
 				return nil, err
 			}
 			defer stream.Close()
-			return stream.Next()
+			return stream.NextRaw()
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			result, err := call()
+			raw, err := call()
 			if err != nil {
 				t.Fatal(err)
 			}
-			raw, err := json.Marshal(result)
-			if err != nil || !bytes.Contains(raw, []byte(data)) {
-				t.Errorf("成果數值改變：%s", raw)
+			if output, err := corgi.OutputData(raw); err != nil || len(output) != 1 || string(output[0]) != data {
+				t.Errorf("成果原文改變：%s err=%v", output, err)
 			}
 		})
 	}
