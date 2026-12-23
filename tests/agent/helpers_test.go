@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -83,6 +84,7 @@ type call struct {
 	n            int // 同一種操作的第幾次，從 1 起算。
 	rpc          bool
 	method, path string
+	escaped      string // 未解碼的路徑。
 	query        string
 	header       http.Header
 	body         []byte
@@ -143,7 +145,7 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, _ := io.ReadAll(r.Body)
-	c := &call{op: opOther, method: r.Method, path: r.URL.Path, query: r.URL.RawQuery,
+	c := &call{op: opOther, method: r.Method, path: r.URL.Path, escaped: r.URL.EscapedPath(), query: r.URL.RawQuery,
 		header: r.Header.Clone(), body: body, at: time.Now(), w: w, r: r, f: f}
 	f.mu.Lock()
 	c.classify(f.cardPath)
@@ -203,12 +205,20 @@ func (c *call) classify(cardPath string) {
 		}
 		return
 	}
-	rest, ok := strings.CutPrefix(c.path, basePath+"/")
+	rest, ok := strings.CutPrefix(c.escaped, basePath+"/")
 	if !ok {
 		return
 	}
 	c.params = c.body
+	// 以未解碼的路徑分段，任務識別碼內的斜線不得變成另一段。
 	segments := strings.Split(rest, "/")
+	for i, segment := range segments {
+		decoded, err := url.PathUnescape(segment)
+		if err != nil {
+			return
+		}
+		segments[i] = decoded
+	}
 	last := len(segments) - 1
 	switch {
 	case segments[last] == "message:send" && c.method == http.MethodPost && last <= 1:
@@ -222,7 +232,7 @@ func (c *call) classify(cardPath string) {
 		}
 		if id, cancel := strings.CutSuffix(segments[last], ":cancel"); cancel && c.method == http.MethodPost {
 			c.op, c.taskID = opCancel, id
-		} else if !strings.Contains(segments[last], ":") && c.method == http.MethodGet {
+		} else if !strings.HasSuffix(segments[last], ":subscribe") && c.method == http.MethodGet {
 			c.op, c.taskID = opGet, segments[last]
 		}
 	}

@@ -18,9 +18,9 @@ import (
 
 type namedError struct {
 	reason string
-	code   int            // JSON-RPC 代碼。
-	status int            // HTTP+JSON 狀態碼。
-	kind   rudy.ErrorKind // 零值表示契約未指定分類。
+	code   int // JSON-RPC 代碼。
+	status int // HTTP+JSON 狀態碼。
+	kind   rudy.ErrorKind
 }
 
 var namedErrors = []namedError{
@@ -33,7 +33,7 @@ var namedErrors = []namedError{
 	{"PUSH_NOTIFICATION_NOT_SUPPORTED", -32003, 400, rudy.UnsupportedCapability},
 	{"UNSUPPORTED_OPERATION", -32004, 400, rudy.UnsupportedCapability},
 	{"CONTENT_TYPE_NOT_SUPPORTED", -32005, 400, rudy.UnsupportedCapability},
-	{"EXTENDED_AGENT_CARD_NOT_CONFIGURED", -32007, 400, 0},
+	{"EXTENDED_AGENT_CARD_NOT_CONFIGURED", -32007, 400, rudy.UnsupportedCapability},
 	{"EXTENSION_SUPPORT_REQUIRED", -32008, 400, rudy.UnsupportedCapability},
 	{"VERSION_NOT_SUPPORTED", -32009, 400, rudy.UnsupportedCapability},
 	{"UNAUTHENTICATED", -31401, 401, rudy.AuthenticationFailed},
@@ -156,20 +156,7 @@ func TestSendNamedErrors(t *testing.T) {
 		t.Run(e.reason, func(t *testing.T) {
 			t.Parallel()
 			each(t, func(t *testing.T, b binding) {
-				kind := e.kind
-				if kind == 0 { // 契約未指定分類，只核對狀態、次數與來源代碼。
-					f := newFake(t, b)
-					f.on(func(c *call) { c.named(e) })
-					res, err := newClient(t, f.source()).Send(testContext(t), newRequest())
-					assertStatus(t, res.Status, rudy.StatusRejected)
-					if err == nil || errors.Is(err, rudy.UnknownOutcome) {
-						t.Errorf("err = %v", err)
-					}
-					assertNoLeak(t, err)
-					f.assertCounts(t, 0, 1, 0, 0)
-					return
-				}
-				err := failSend(t, b, func(c *call) { c.named(e) }, nil, rudy.StatusRejected, kind)
+				err := failSend(t, b, func(c *call) { c.named(e) }, nil, rudy.StatusRejected, e.kind)
 				if got := sourceError(t, err).SourceCode; got != e.reason {
 					t.Errorf("SourceCode = %q，預期 %q", got, e.reason)
 				}
@@ -412,24 +399,49 @@ func TestSendNotSent(t *testing.T) {
 	})
 }
 
+// 3xx 時來源可能已處理：不跟隨，狀態為 unknown。
 func TestSendRedirectIsNotFollowed(t *testing.T) {
 	t.Parallel()
 	each(t, func(t *testing.T, b binding) {
-		for _, code := range []int{302, 307} {
+		for _, code := range []int{301, 302, 303, 307, 308} {
 			trap, f := newFake(t, b), newFake(t, b)
 			f.on(func(c *call) { http.Redirect(c.w, c.r, trap.endpoint()+"/message:send", code) })
 			source := f.source()
 			source.Network.PrivateHTTPEndpoints = append(source.Network.PrivateHTTPEndpoints, trap.endpoint())
 			res, err := newClient(t, source).Send(testContext(t), newRequest())
-			if !errors.Is(err, rudy.EndpointDenied) {
-				t.Errorf("err = %v", err)
-			}
-			// 契約未指定 3xx 的狀態，但請求已送出，不得宣稱未送出或已完成。
-			if res.Status == rudy.StatusNotSent || res.Status == rudy.StatusCompleted || res.Status == rudy.StatusAccepted {
-				t.Errorf("Status = %q", res.Status)
-			}
+			assertKinds(t, err, rudy.EndpointDenied, rudy.UnknownOutcome)
+			assertNoLeak(t, err)
+			assertRecord(t, res, wantRecord(source, newRequest(), "", "", b.protocol, rudy.StatusUnknown))
 			f.assertCounts(t, 0, 1, 0, 0)
 			trap.assertNoConnections(t)
 		}
 	})
+}
+
+// 附件缺少類型或內容為無效輸入。
+func TestSendInvalidAttachment(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, httpJSON)
+	source := f.source()
+	for name, attachment := range map[string]rudy.Attachment{
+		"空內容": {Name: "a.txt", MediaType: "text/plain", Data: []byte{}},
+		"nil": {Name: "a.txt", MediaType: "text/plain"},
+		"缺類型": {Name: "a.txt", Data: []byte("x")},
+	} {
+		for _, s := range []rudy.Source{source, needCard(source)} {
+			req := newRequest()
+			req.Attachments = []rudy.Attachment{{Name: "ok.txt", MediaType: "text/plain", Data: []byte("ok")}, attachment}
+			res, err := newClient(t, s).Send(testContext(t), req)
+			if !errors.Is(err, rudy.InvalidRequest) || errors.Is(err, rudy.UnknownOutcome) {
+				t.Errorf("%s：err = %v", name, err)
+			}
+			if res.Status != rudy.StatusNotSent || res.Task != nil {
+				t.Errorf("%s：Status=%q", name, res.Status)
+			}
+		}
+	}
+	if n := creds(source).total(); n != 0 {
+		t.Errorf("無效輸入仍取憑證 %d 次", n)
+	}
+	f.assertNoConnections(t)
 }
