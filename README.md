@@ -2,9 +2,9 @@
 
 Rudy 是供消費端專案共用的 Go 函式庫，讓各專案用一致的方式呼叫模型或委派任務給 Agent。消費端決定每次使用哪個來源，Rudy 負責執行呼叫。
 
-**目前可使用 Go 1.26 共用型別與來源驗證。** [消費端範例](examples/contract/consumer.go)示範如何準備三種來源、注入 `Runner`、保存任務和判斷未知受理。下列管道為第一版目標，實際模型與 Agent 呼叫、統一 `Run` 實作及發布版本尚未提供。
+**目前可直連模型。** [`model`](model/client.go) 套件支援 Chat Completions 與 Responses 的一般請求、串流、工具呼叫格式及連線檢查，用法見[串流與工具範例](examples/model/conversation.go)。[共用契約範例](examples/contract/consumer.go)示範如何準備三種來源、注入 `Runner` 和判斷未知受理。Agent、Corgi、統一 `Run` 實作及發布版本尚未提供。
 
-從[P1 驗收與下一批交接](docs/tracking/handoff/start.md)開始。查看[文件導覽](docs/README.md)、[決策追蹤](docs/requirements/decisions.md)、[任務卡](docs/tracking/tasks.md)及[驗收矩陣](docs/requirements/acceptance.md)。
+從[下一批開工交接](docs/tracking/handoff/start.md)開始。查看[文件導覽](docs/README.md)、[決策追蹤](docs/requirements/decisions.md)、[任務卡](docs/tracking/tasks.md)及[驗收矩陣](docs/requirements/acceptance.md)。
 
 ## 第一版範圍
 

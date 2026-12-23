@@ -1,6 +1,6 @@
 # 消費端呼叫契約
 
-本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。管道實作與統一執行入口依[任務卡](tracking/tasks.md)分批交付。用語見[領域詞彙](../GLOSSARY.md)。
+本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。直連模型已由 [`model`](../model/client.go) 套件提供，其他管道與統一執行入口依[任務卡](tracking/tasks.md)分批交付。用語見[領域詞彙](../GLOSSARY.md)。
 
 ## Go 呼叫邊界
 
@@ -107,6 +107,32 @@ source.Runtime.Credentials = rudy.EnvResolver{}
 | `Probe` | 發出實際測試請求，可能產生費用 |
 
 各管道依來源實際能力提供操作。若端點只能透過推論確認可用性，連線檢查不得自行改成試跑。
+
+### 直連模型
+
+`model.New(source)` 只檢查設定。OpenAI 相容端點沒有可靠的能力查詢，消費端須在 `Source.Capabilities` 宣告已確認的能力。未宣告就使用時，送件前回報 `UnsupportedCapability`。
+
+```go
+source.Capabilities = []rudy.Capability{rudy.CapabilityStreaming, rudy.CapabilityTools}
+client, err := model.New(source)
+if err != nil {
+    return err
+}
+reply, err := client.Stream(ctx, model.Request{Request: request, Tools: tools}, onEvent)
+```
+
+| 操作 | 送出的請求 |
+| --- | --- |
+| `CheckConnection`、`Discover` | 只讀取模型清單。端點未提供時回報 `UnsupportedCapability` |
+| `Probe` | 一次最小推論，可能產生費用 |
+| `Generate`、`Stream` | 一次推論，任何錯誤都不自動重送 |
+
+- 先檢查 `error` 與 `Status`，再檢查 `Refusal`，最後才採用 `Text` 或 `ToolCalls`。模型拒答屬已完成的回覆，不回傳錯誤。
+- 連線後無法確認結果時，狀態為 `unknown`，錯誤符合 `rudy.UnknownOutcome`。已收到的部分文字與工具參數可能不完整，不可據此執行工具。
+- `ToolCall.Arguments` 保留模型原文。消費端核對授權與參數後執行，將結果放入 `Turns`，自行決定是否送下一輪。可參考[串流與工具範例](../examples/model/conversation.go)。
+- `Metadata` 及圖片、PDF 以外的附件沒有對應欄位，會明確拒絕。`OutputSchema` 目前只確認回覆是有效 JSON，尚未驗證結構。
+
+狀態、事件與終止判斷的完整約定見 [P2 紀錄](tracking/p2.md#行為約定)。
 
 ### Agent 名片與信任範圍
 
