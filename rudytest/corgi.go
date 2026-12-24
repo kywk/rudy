@@ -27,6 +27,7 @@ type Corgi struct {
 	key      ed25519.PrivateKey
 	card     CardState
 	paused   bool
+	contract json.RawMessage
 	replies  []CorgiReply
 	tasks    []*task
 	children []child
@@ -76,6 +77,14 @@ func (c *Corgi) SetCard(state CardState) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.card = state
+}
+
+// SetInputContract 設定發布別名的業務契約，nil 表示沒有契約。
+// 同真實 Gateway，只在目錄公布，不驗證輸入。
+func (c *Corgi) SetInputContract(schema json.RawMessage) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.contract = bytes.Clone(schema)
 }
 
 // Pause 暫停發布別名。新送件被拒，名片回 404，已有任務仍可查詢與取消。

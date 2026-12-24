@@ -25,7 +25,7 @@ func (c *Corgi) directoryEntry(project string) object {
 	}
 	return object{"alias": alias, "kind": "managed", "status": status, "cardUrl": url + cardPath,
 		"a2aHttpUrl": url + "/http", "a2aJsonRpcUrl": url + "/a2a", "mcpUrl": c.base + "/v1/projects/" + project + "/mcp",
-		"businessContractSchema": nil, "resources": []any{}}
+		"businessContractSchema": c.contract, "resources": []any{}}
 }
 
 func (c *Corgi) listAgents(x *exchange) {

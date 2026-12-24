@@ -7,14 +7,17 @@ import (
 	"github.com/kywk/rudy/internal/telemetry"
 )
 
-// 下列代碼放在 Verification.Reason 與 Verification.Receipt.Reason。
+// 回條的原因代碼，與根套件相同。
 const (
-	ReasonReceiptMissing  = "receipt_missing"          // 已完成，但沒有回條。
-	ReasonReceiptInvalid  = "invalid_receipt"          // 簽章、任務或成果摘要不符，或沒有可核對的 JSON 成果。
-	ReasonReceiptPartial  = "receipt_partial"          // 回條有效，但成果另有回條未涵蓋的內容。
-	ReasonReceiptDisabled = "receipt_disabled"         // 依設定略過。
-	ReasonKeysUnavailable = "receipt_keys_unavailable" // 暫時無法取得公鑰，可再次查件。
+	ReasonReceiptMissing  = rudy.ReasonReceiptMissing
+	ReasonReceiptInvalid  = rudy.ReasonReceiptInvalid
+	ReasonReceiptPartial  = rudy.ReasonReceiptPartial
+	ReasonReceiptDisabled = rudy.ReasonReceiptDisabled
+	ReasonKeysUnavailable = rudy.ReasonKeysUnavailable
 )
+
+// CodeInputMismatch 表示輸入不符目標的業務契約，尚未送件。
+const CodeInputMismatch = "input_contract_mismatch"
 
 // CodeMessageNotFound 表示 Gateway 目前查無該訊息，不代表未受理。
 const CodeMessageNotFound = "message_not_found"

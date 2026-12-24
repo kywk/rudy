@@ -10,6 +10,7 @@
 | `model/`、`internal/openai/` | 模型請求、回應、工具呼叫格式及串流 |
 | `agent/`、`internal/a2a/` | Agent 操作、兩種協定繫結、任務追蹤與串流 |
 | `corgi/` | 透過官方 SDK 實作 Corgi 目標與任務操作 |
+| `runner/` | 依來源種類組裝三種管道的統一執行與來源管理。管道套件不引用 |
 | `internal/transport/`、`internal/retry/`、`internal/validation/`、`internal/telemetry/` | 各共用模組的負責人。底層模組不引入產品業務邏輯 |
 | `observe/` | 選用的 slog 與 OpenTelemetry 觀測器。核心套件不引用 OpenTelemetry |
 | `rudytest/` | 可由其他專案匯入的模擬服務與故障案例。正式套件不引用 |
