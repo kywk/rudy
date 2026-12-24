@@ -24,3 +24,15 @@ RU-19 由本機 main `6738299` 開始，整合分支 `feature/ru-19`。目標是
 **關閉 AI（A02）** 產品沒有設定來源時，業務流程照常完成，三種模擬服務的連線數均為零。只啟用其中一種時，其餘兩種為零。
 
 已有案例涵蓋的行為不重複撰寫，參考 `tests/runner`、`tests/agent`、`tests/corgi`、`tests/model`。
+
+## 進度（2026-12-24 暫停）
+
+已完成：[封裝檢查](../../tests/candidate/check.sh)在 Go 1.26.0 與 Go 1.27.4（經公開模組代理）通過。外部消費端由 Git 提交取得 Rudy，執行全部範例，再以 `vendor` 在空快取下離線建置。植入錯誤校驗值會被擋下。植入「`model` 引用 `rudytest`」的反例結果見隔離目錄 `RU-19/logs/neg1.log`，須先確認是由預期的檢查擋下。
+
+未完成：
+
+1. 驗收者 `t3dk ru19-checks` 已暫停，工作樹 `~/workspace/worktrees/rudy/ru-19-checks`。以 `hc send t3dk` 請其接續，派工內容在 `~/workspace/tests/rudy/RU-19/brief.txt`。
+2. 合入案例，處理不符之處，複核缺陷植入。
+3. 建立 `CHANGELOG.md`，列出 Corgi SDK、協定版本、最低 Go 與升級步驟。
+4. 以最終提交重跑 Go 1.26.12 整包競態、Go 1.27.4 與 1.26.0 整包、封裝檢查、`tests/ru13` 與 `tests/rudytest` 檢查。
+5. 在本文件列出 A01～A21 的同版證據與候選清單，更新任務卡、驗收矩陣與交接，合回本機 `main` 並清理。
