@@ -2,12 +2,15 @@
 
 版本依[語意化版本](docs/release.md#版本與交付)編號。`v0.x` 可能調整公開介面，每版列出升級步驟。
 
-## 未發布
+## v0.1.1（2026-12-24）
+
+依第二批消費端的導入結果補強。Go、協定與 Corgi 的版本需求和 `v0.1.0` 相同。
 
 ### 新增
 
 - 任務結果的 `Result.Metadata` 增加 `a2a.contextId` 與 `a2a.timestamp`，內容是來源原文的 JSON 字串，適用外部 Agent 與 Corgi。來源沒有提供或立即回覆訊息時沒有該鍵，也不採用遠端 metadata 的同名內容。
 - `Network.PinnedAddress` 限定來源主機只連到指定的 IP，TLS 仍核對原主機名稱。
+- `cmd/rudy-upgrade` 盤點並準備多個專案的 Rudy 升級，逐案產生報告與修補檔。用法見[批次升級](docs/release.md#跨專案批次升級)。
 
 ### 修正
 
