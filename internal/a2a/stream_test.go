@@ -94,7 +94,7 @@ func TestAssembly(t *testing.T) {
 
 // 脈絡與時間戳沿用來源原文，缺少或格式不符時不採用遠端 metadata 的同名內容。
 func TestTaskContext(t *testing.T) {
-	const spoofed = `"metadata":{"a2a.contextId":"spoofed","a2a.timestamp":"spoofed"}`
+	const spoofed = `"metadata":{"a2a.state":"TASK_STATE_COMPLETED","a2a.contextId":"spoofed","a2a.timestamp":"spoofed"}`
 	for name, test := range map[string]struct {
 		events             []string
 		context, timestamp string
@@ -118,6 +118,9 @@ func TestTaskContext(t *testing.T) {
 				a.apply([]byte(raw))
 			}
 			got := a.Result()
+			if name == "沒有狀態" && (got.Status != rudy.StatusAccepted || got.Metadata["a2a.state"] != nil) {
+				t.Errorf("採用遠端 metadata 的狀態：%+v", got)
+			}
 			for key, want := range map[string]string{"a2a.contextId": test.context, "a2a.timestamp": test.timestamp} {
 				if raw, ok := got.Metadata[key]; string(raw) != want || ok != (want != "") {
 					t.Errorf("%s = %s, want %s", key, raw, want)

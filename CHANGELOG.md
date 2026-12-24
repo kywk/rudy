@@ -6,8 +6,12 @@
 
 ### 新增
 
-- 任務結果的 `Result.Metadata` 增加 `a2a.contextId` 與 `a2a.timestamp`，內容是來源原文的 JSON 字串，適用外部 Agent 與 Corgi。來源沒有提供時沒有該鍵，也不採用遠端 metadata 的同名內容。
+- 任務結果的 `Result.Metadata` 增加 `a2a.contextId` 與 `a2a.timestamp`，內容是來源原文的 JSON 字串，適用外部 Agent 與 Corgi。來源沒有提供或立即回覆訊息時沒有該鍵，也不採用遠端 metadata 的同名內容。
 - `Network.PinnedAddress` 限定來源主機只連到指定的 IP，TLS 仍核對原主機名稱。
+
+### 修正
+
+- `Result.Metadata` 不再採用遠端 metadata 中的 `a2a.state`。先前來源沒有提供狀態或立即回覆訊息時，會保留遠端填寫的值。
 
 升級不需要修改程式。
 

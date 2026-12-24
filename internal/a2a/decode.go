@@ -54,6 +54,7 @@ func decodeMessage(raw json.RawMessage) (rudy.Result, bool) {
 		return result, false
 	}
 	result.Status, result.Metadata = rudy.StatusCompleted, in.Metadata
+	reserve(result.Metadata)
 	result.Text, result.Data = out.text(), out.structured()
 	return result, true
 }
@@ -101,6 +102,7 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	result.TaskID, result.Status = in.ID, rudy.StatusAccepted
 
 	valid := absent(in.Metadata) || json.Unmarshal(in.Metadata, &result.Metadata) == nil
+	reserve(result.Metadata)
 	keepString(&result, "a2a.contextId", in.ContextID)
 	var status taskStatus
 	valid = json.Unmarshal(in.Status, &status) == nil && valid
@@ -128,8 +130,14 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	return result, valid
 }
 
-// keepString 以來源的 JSON 字串原文記下 key。來源沒有提供字串時移除，
-// 避免採用遠端 metadata 的同名內容。
+// reserve 移除遠端 metadata 中由本套件填寫的鍵。
+func reserve(metadata map[string]json.RawMessage) {
+	for _, key := range []string{"a2a.state", "a2a.contextId", "a2a.timestamp"} {
+		delete(metadata, key)
+	}
+}
+
+// keepString 以來源的 JSON 字串原文記下 key，來源沒有提供字串時移除舊值。
 func keepString(result *rudy.Result, key string, raw json.RawMessage) {
 	var value *string
 	if json.Unmarshal(raw, &value) != nil || value == nil {
@@ -150,7 +158,6 @@ type taskStatus struct {
 
 // apply 記下狀態原文並更新可辨識的狀態。無法辨識時回傳 false，不改變結果的狀態。
 func (s taskStatus) apply(result *rudy.Result) bool {
-	keepString(result, "a2a.timestamp", s.Timestamp)
 	var state *string
 	if json.Unmarshal(s.State, &state) != nil || state == nil {
 		return false
@@ -159,6 +166,7 @@ func (s taskStatus) apply(result *rudy.Result) bool {
 		result.Metadata = make(map[string]json.RawMessage)
 	}
 	result.Metadata["a2a.state"] = s.State
+	keepString(result, "a2a.timestamp", s.Timestamp) // 時間與狀態一起更新。
 	known, ok := states[sdk.TaskState(*state)]
 	if ok {
 		result.Status = known

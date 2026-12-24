@@ -137,11 +137,11 @@ func (a *assembly) status(raw json.RawMessage) bool {
 	if json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
 		return false
 	}
-	if !absent(in.ContextID) {
-		keepString(&a.base, "a2a.contextId", in.ContextID)
-	}
 	if !in.Status.apply(&a.base) {
 		return false
+	}
+	if !absent(in.ContextID) {
+		keepString(&a.base, "a2a.contextId", in.ContextID)
 	}
 	a.settle()
 	var ok bool
