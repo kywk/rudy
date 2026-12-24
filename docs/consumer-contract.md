@@ -1,6 +1,6 @@
 # 消費端呼叫契約
 
-本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。直連模型與外部 Agent 已由 [`model`](../model/client.go)、[`agent`](../agent/client.go) 套件提供，Corgi 與統一執行入口依[任務卡](tracking/tasks.md)分批交付。用語見[領域詞彙](../GLOSSARY.md)。
+本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。直連模型與外部 Agent 已由 [`model`](../model/client.go)、[`agent`](../agent/client.go) 套件提供，Corgi 專案與探索由 [`corgi`](../corgi/client.go) 提供，Corgi 任務操作與統一執行入口依[任務卡](tracking/tasks.md)分批交付。用語見[領域詞彙](../GLOSSARY.md)。
 
 ## Go 呼叫邊界
 

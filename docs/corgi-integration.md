@@ -29,6 +29,37 @@ Rudy 透過官方 SDK 處理目錄分頁、快取與依發布別名查詢，取�
 
 例如，昨天送出的任務仍在執行，今天管理員暫停同一個發布別名。Rudy 應拒絕新工作，並允許仍具查詢權限的消費端查回昨天的任務。取得查詢權限不代表可取消該任務。
 
+### 使用方式
+
+[`corgi`](../corgi/client.go) 套件已提供專案與探索。送件、查件與回條由 RU-15 提供。
+
+```go
+client, err := corgi.New(source)
+if err != nil {
+    return err
+}
+sub, err := client.EnsureSubproject(ctx, corgi.SubprojectRequest{Name: name, IdempotencyKey: savedKey})
+if err != nil {
+    return err
+}
+target, err := client.Resolve(ctx)
+```
+
+| 操作 | 用途 |
+| --- | --- |
+| `CheckConnection` | 核對連線與專案權限 |
+| `Discover` | 列出專案內的發布目標、狀態與業務契約 |
+| `FindSubproject` | 依外部識別碼查找，不建立 |
+| `EnsureSubproject` | 沿用既有子專案，不存在時建立一次。只有這項操作會建立 |
+| `Resolve` | 核對發布別名、名片簽章與目的地，只回傳可接新工作的目標 |
+
+- `ProjectID` 與 `ParentProjectID` 須填正式識別碼，不可用 Slug。
+- 先保存名稱與冪等鍵再建立。錯誤符合 `rudy.UnknownOutcome` 時可能已經建立，以相同請求再呼叫即會先查回。
+- 目標不能接新工作時，以 `rudy.Error.SourceCode` 區分暫停、封存、停用與尚未建立。
+- 業務契約只提供原文，Rudy 目前不以它驗證輸入。
+
+完整流程見[子專案範例](../examples/corgi/provision.go)，詳細約定見 [P4 紀錄](tracking/p4.md#行為約定)。
+
 ## 名片與執行回條
 
 送件前，Rudy 以受信任 Gateway 的金鑰驗證 Agent 名片簽章，核對專案、別名及目的地。名片宣告不能擴大消費端核准的範圍。

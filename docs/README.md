@@ -6,6 +6,7 @@
 | --- | --- |
 | 如何直連模型、P2 驗收了什麼？ | [模型呼叫](consumer-contract.md#直連模型) → [串流與工具範例](../examples/model/conversation.go) → [P2 約定與驗收](tracking/p2.md) |
 | 如何直連 Agent、P3 驗收了什麼？ | [Agent 呼叫](consumer-contract.md#直連-agent) → [任務保存與接續範例](../examples/agent/task.go) → [P3 約定與驗收](tracking/p3.md) |
+| 如何使用 Corgi 專案與探索、P4 驗收了什麼？ | [Corgi 使用方式](corgi-integration.md#使用方式) → [子專案範例](../examples/corgi/provision.go) → [P4 約定與驗收](tracking/p4.md) |
 | 如何觀測呼叫、如何在測試中模擬來源？ | [觀測設定](operations.md#日誌指標與追蹤) → [觀測範例](../examples/observe/observe.go) → [測試範例](../examples/rudytest/consumer_test.go) → [P5 約定與驗收](tracking/p5.md) |
 | P1 提供哪些功能、如何驗收？ | [共用基礎與重播](tracking/p1.md) → [消費端範例](../examples/contract/consumer.go) → [下一批交接](tracking/handoff/start.md) |
 | P0 取得哪些實測結果？ | [P0 驗收總覽](tracking/handoff/p0.md) → [三庫基準](tracking/p0/baseline.md) → [相依選型](tracking/p0/toolchain.md) → [Corgi 差異](tracking/p0/corgi.md) → [SDK 來源](tracking/p0/sdk-source.md) → [Bloodhound 重播](tracking/p0/bloodhound.md) |
