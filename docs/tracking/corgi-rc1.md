@@ -6,7 +6,7 @@
 | --- | --- |
 | 標籤 | `sdks/go/v0.1.0` |
 | 提交 | `1f1e4f76588b2efd73f5cba9ca4ee2a244da7077` |
-| `sdks/go` 子樹 | `` |
+| `sdks/go` 子樹 | `f72c5ab91390792e27f0c3032be148925aefb08b` |
 | 模組 | `h1:QZuwRE8PVr5P9PAUy3K9KtTh3BChgNQIZv5GXZDMdXw=` |
 | go.mod | `h1:bJZXxGHJaKH1RP0m2mgPtyGJjPltQsg70wQIWRmzrxM=` |
 
