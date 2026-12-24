@@ -55,6 +55,31 @@ Rudy 採用語意化版本（Semantic Versioning）。各階段的相容性承�
 
 P5 完成可整合候選版本，P6 以同一候選版本驗證 Bloodhound 和真實 Corgi Gateway，通過後交付 `v0.1.0`。批次升級工具在 P7 交付。實際標記版本、推送及對外發布須有相應授權，逐步做法見[維護手冊](maintenance.md#發布版本)。各版必要證據與選驗範圍見[驗收矩陣](requirements/acceptance.md)。
 
+### 相容範圍
+
+`v1.0.0` 起，同一主版本依下表維持相容。`v0.2.0` 以此為準進行驗證，定版前如需調整會列在變更紀錄。
+
+| 內容 | 承諾 |
+| --- | --- |
+| 公開套件的名稱、型別與常數值 | 不移除、不改型別或數值。結構可能增加欄位，請使用具名欄位的字面值 |
+| 既有函式與方法 | 簽章不變，不增加可變參數。需要新選項時另加方法 |
+| `Runner`、`CredentialResolver`、`Observer` | 不增加方法 |
+| `Target`、`TaskRecord` | 維持可用 `==` 比較。比較的是欄位值，停止證據為指標，經 JSON 還原後不相等 |
+| `Status` | 不增加值 |
+| `ErrorKind`、`EventKind`、`Capability`、`Protocol`、`SourceKind` 等其他列舉 | 既有值不變，可能增加新值。`switch` 須有預設分支 |
+| `Source`、`TaskRecord`、`Result` 的 JSON | 鍵等於 Go 欄位名稱，期限為奈秒整數，`ErrorKind` 為數字。可能增加鍵，既有鍵的名稱與意義不變 |
+| `Reason*`、`Code*` 常數，以及 `refusal`、`tool_calls`、`TASK_STATE_*` 代碼 | 字串不變。其他由來源提供的 `SourceCode` 不在承諾內 |
+| `Result.Metadata` 的 `a2a.state`、`a2a.contextId`、`a2a.timestamp`、`model.refusal` | 名稱與意義不變。`a2a.` 與 `model.` 開頭的名稱保留給 Rudy |
+| Corgi 的 `Target.Endpoint` | 維持 `{Gateway}/v1/projects/{專案}/agents/{別名}/http/v1`，已保存的紀錄可繼續查件 |
+| 觀測的操作、屬性與指標名稱 | 既有名稱不變，可能增加 |
+| 最低 Go 版本 | 只在次版本提高，並列在變更紀錄 |
+
+下列內容不在承諾內：`Error.Reason` 與 `Error()` 的文字、`internal` 套件、`rudytest` 的模擬行為，以及 `rudy-upgrade` 的設定與報告格式。`rudytest` 的公開名稱仍維持相容。修正安全問題或協定錯誤時，可能改變原本不正確的行為，並在變更紀錄說明。
+
+- **保存設定**　載入設定檔時使用 `json.Decoder.DisallowUnknownFields`，避免拼錯欄位而失去安全限制。欄位名稱不分大小寫，同義的鍵並存時採最後一個。
+- **保存任務紀錄**　須容許未知的鍵，才能讀取較新版本寫出的紀錄。降回舊版前，先確認舊版支援所用的設定。
+- **比對基準**　每次發布以 `tests/api` 核對公開介面，以固定樣本核對 JSON 格式。
+
 ### 發布來源與離線建置
 
 一般環境透過版本化的 Go Module 取得 Rudy。企業環境可使用 Git Mirror 或 Go Module Proxy。無法連外的建置環境可使用 `vendor` 或包含固定版本依賴的可重現封裝。
