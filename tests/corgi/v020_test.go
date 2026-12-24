@@ -162,6 +162,10 @@ func TestV020CorgiEmptyResultUnchanged(t *testing.T) {
 				task = inner
 			}
 			delete(task, "artifacts")
+			// 模擬 Gateway 的首次回覆是 submitted，改為 completed 才會走到「送件即完成」。
+			if status, ok := task["status"].(map[string]any); ok {
+				status["state"] = completed
+			}
 			out, _ := json.Marshal(doc)
 			return out
 		})
