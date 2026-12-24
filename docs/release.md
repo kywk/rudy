@@ -4,11 +4,12 @@ Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件記錄第一�
 
 ## 模組與套件
 
-Rudy 使用獨立 Git 儲存庫，所有套件依[單一模組決策](adr/0008-single-go-module.md)共同發版。一般消費端從根套件使用 `Run`，需要直接控制模型請求或 Agent 任務時，再引入專用套件。
+Rudy 使用獨立 Git 儲存庫，所有套件依[單一模組決策](adr/0008-single-go-module.md)共同發版。一般消費端使用 `runner.Runner{}.Run`，需要直接控制模型請求或 Agent 任務時，再引入專用套件。
 
-| 規劃位置 | 職責 |
+| 位置 | 職責 |
 | --- | --- |
-| 根套件 `rudy` | 統一呼叫入口、共用請求、結果及錯誤 |
+| 根套件 `rudy` | 來源設定、共用請求、結果、錯誤及 `Runner` 介面 |
+| `runner/` | 統一呼叫入口，實作 `Runner` |
 | `model/` | 模型單輪請求、串流及工具呼叫格式 |
 | `agent/` | Agent 送件、查件、等待、取消及查回 |
 | `corgi/` | Corgi 專案、探索與官方 SDK 整合 |
@@ -17,13 +18,13 @@ Rudy 使用獨立 Git 儲存庫，所有套件依[單一模組決策](adr/0008-s
 | `rudytest/` | 供消費端測試匯入的三種模擬服務與故障案例 |
 | `examples/`、`tests/`、`docs/` | 使用範例、測試案例與契約文件 |
 
-消費端的測試程式可直接匯入 [`rudytest`](../rudytest/server.go)，用法見[測試範例](../examples/rudytest/consumer_test.go)。正式執行路徑不載入模擬服務或批次升級工具。維護命令的確切名稱留待實作定案。
+消費端的測試程式可直接匯入 [`rudytest`](../rudytest/server.go)，用法見[測試範例](../examples/rudytest/consumer_test.go)。正式執行路徑不載入模擬服務。
 
 ## Go 版本與相依套件
 
 **最低版本為 Go 1.26.0，建議工具鏈為 Go 1.26.12。** 2026-12-23 依開工後指示更新 Q36。原定 Go 1.23 的相容性評估發現，選用的官方 A2A v2.9.0、OpenAI Go v3.111.0 及 OpenTelemetry trace v1.48.0 皆宣告 Go 1.26.0。單一模組的下限適用所有管道。實際測試與校驗見 [RU-02](tracking/p0/toolchain.md)。
 
-消費端須先讓建置環境、CI 與離線建置工具支援 Go 1.26 以上，再引入 Rudy 並核對模組宣告。Bloodhound 目前宣告 1.25.0，Whippet Server 宣告 1.23.0，兩者在導入時都需調整。Collie 已宣告 1.27.5。P0 保留各專案原始版本，沒有替消費端升級或部署。
+消費端須先讓建置環境、CI 與離線建置工具支援 Go 1.26 以上，再引入 Rudy 並核對模組宣告。Bloodhound 導入時由 1.25.0 升級到 1.26.0。
 
 最低版和主要開發版須分別以指定的 Go 執行檔及 `GOTOOLCHAIN=local` 驗證。根模組的 `toolchain` 提供日常開發建議版本，不能替代最低版本實測。
 
@@ -68,7 +69,7 @@ bash scripts/isolated.sh RU-19 local-01 bash tests/candidate/check.sh <完整提
 
 ## 跨專案批次升級
 
-維護工具與執行期 SDK 分離。工具負責準備變更及彙整結果，各消費端保留合併與部署權。
+維護工具尚未提供，以下為規劃的行為。工具與執行期 SDK 分離，負責準備變更及彙整結果，各消費端保留合併與部署權。
 
 1. 盤點已導入 Rudy 的消費端、目前版本與依賴取得方式。
 2. 比對目標版本、最低 Go 版本、協定與 Corgi SDK 差異，列出受影響的專案。

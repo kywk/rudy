@@ -34,7 +34,7 @@ go get github.com/kywk/rudy@v0.1.0
 
 ## 發布與升級
 
-Rudy 使用單一 Go Module `github.com/kywk/rudy`，最低版本為 Go 1.26.0，建議使用 Go 1.26.12。各消費端固定使用的版本，維護工具可批次準備升級變更與驗證報告，預設不自動合併或部署。
+Rudy 使用單一 Go Module `github.com/kywk/rudy`，最低版本為 Go 1.26.0，建議使用 Go 1.26.12。各消費端固定使用的版本，自行安排升級與部署。
 
 套件分工、版本政策、離線建置與共用測試方式見[模組設計、發布與升級](docs/release.md)。
 

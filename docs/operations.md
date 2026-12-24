@@ -60,11 +60,9 @@ Rudy 預設驗證 TLS 憑證。消費端可按部署需求設定自訂 CA、mTLS
 
 符合條件的唯讀操作，預設最多額外重試兩次，連同首次請求共三次。重試採指數退避並加入隨機延遲，遵守 `Retry-After` 與呼叫的整體期限。若剩餘時間不足以等到允許重試的時點，就停止重試。消費端可調整重試次數或完全停用。
 
-### 管道如何套用期限
+### 期限與重試的設定
 
-用來源的 `Timeouts` 和 `MaxReadRetries` 建立 `retry.Policy`，再以 `Do` 包住一次完整操作。傳入操作種類，由回呼依收到的 context 做單次請求、讀取並關閉本文。回呼可用 `retry.HTTP` 轉換狀態碼、來源代碼、追蹤識別碼與 Retry-After。SDK 內建的重試須另外關閉。
-
-串流以 `StreamContext` 計算閒置，收到資料時呼叫回傳的活動函式，結束時呼叫停止函式。從 `context.Cause` 辨識閒置逾時。用原呼叫端 context 建立 `WaitContext`，等待期間可用 `retry.Wait` 中斷本機輪詢。已知送出、未收到回應時才使用 `retry.LostResponse`，並保留回傳的結果與錯誤。
+消費端只需設定來源的 `Timeouts` 和 `MaxReadRetries`，並以 `context` 控制整體期限。各管道自行套用期限、重試與閒置計時，底層 SDK 內建的重試已關閉。
 
 ## 錯誤分類
 

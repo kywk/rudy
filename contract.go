@@ -40,7 +40,7 @@ type Attachment struct {
 type RunOptions struct {
 	OnTask         func(context.Context, TaskRecord) error // 取得任務編號後、開始等待前保存。
 	OnEvent        func(context.Context, Event) error      // nil 表示不訂閱串流。
-	RemoteDeadline time.Time                               // 來源端執行期限，與本機等待分開。
+	RemoteDeadline time.Time                               // 保留給來源端執行期限。目前沒有來源支援，非零即拒絕，須留空。
 }
 
 type Status string

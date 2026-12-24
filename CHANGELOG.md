@@ -8,8 +8,8 @@
 
 ### 新增
 
-- **統一執行**　`runner.Runner` 以同一個 `Run` 呼叫模型、外部 Agent 與 Corgi，換來源只需更換設定。提供連線檢查、探索、能力查詢與試跑。
-- **模型**　`model` 支援 Chat Completions 與 Responses 的一般請求、串流、工具呼叫格式與結構化輸出，也支援只有 JSON 物件模式的端點。
+- **統一執行**　`runner.Runner` 以同一個 `Run` 呼叫模型、外部 Agent 與 Corgi，來源接受相同輸入時只需更換設定。提供連線檢查、探索與能力查詢，模型另可試跑。
+- **模型**　`model` 支援 Chat Completions 與 Responses 的一般請求、串流、多輪對話、工具呼叫格式與結構化輸出，也支援只有 JSON 物件模式的端點。
 - **外部 Agent**　`agent` 支援 A2A 1.0 的名片核對、送件、查件、等待、取消、串流與接續。
 - **Corgi**　`corgi` 支援子專案、探索、受管任務、執行回條驗證、依訊息識別碼查回與停止查證。
 - **成果驗證**　`rudy.VerifyOutput` 依 JSON Schema 核對成果。回條與結構的驗證結果和任務狀態分開回報。
@@ -34,4 +34,5 @@
 1. 將建置環境、CI 與離線建置工具升級到 Go 1.26 以上。
 2. 移除指向內附或舊路徑 Corgi SDK 的 `replace` 與 Git 來源映射。`github.com/whippet/corgi/sdks/go` 已改為 `github.com/kywk/corgi/sdks/go`。
 3. 核准內網與本機端點，並以[憑證解析器](docs/consumer-contract.md)提供金鑰。設定檔只保存參照。
-4. 保存 `OnTask` 回呼提供的任務紀錄，重啟後以原紀錄查回。結果不明時不重送。
+4. 送件前先保存紀錄，並保存 `OnTask` 與回傳的 `Result.Task`，重啟後以原紀錄查回。結果不明時 `OnTask` 不會被呼叫，也不可重送。詳見[保存與查回](docs/consumer-contract.md#保存與查回)。
+5. 輸出上限、推理強度與費用額度在 LLM Gateway 設定。Rudy 不提供這些參數，只回報用量。

@@ -57,8 +57,9 @@ if result.Status != rudy.StatusCompleted {
 | 請求欄位 | 語意 |
 | --- | --- |
 | `RequestID` | 消費端用來辨識這次操作的識別碼 |
+| `MessageID` | 訊息識別碼，送件前固定並保存。外部 Agent 與 Corgi 必填，模型不使用 |
 | `Instruction` | 任務指示 |
-| `Input` | 文字或結構化資料 |
+| `Input` | 文字或結構化資料，必填 |
 | `OutputSchema` | 預期輸出的 JSON Schema |
 | `Attachments` | 圖片及其他附件 |
 | `Metadata` | 額外業務資訊 |
@@ -151,7 +152,7 @@ reply, err := client.Stream(ctx, model.Request{Request: request, Tools: tools}, 
 
 - 先檢查 `error` 與 `Status`，再檢查 `Refusal`，最後才採用 `Text` 或 `ToolCalls`。模型拒答屬已完成的回覆，不回傳錯誤。
 - 連線後無法確認結果時，狀態為 `unknown`，錯誤符合 `rudy.UnknownOutcome`。已收到的部分文字與工具參數可能不完整，不可據此執行工具。
-- `ToolCall.Arguments` 保留模型原文。消費端核對授權與參數後執行，將結果放入 `Turns`，自行決定是否送下一輪。可參考[串流與工具範例](../examples/model/conversation.go)。
+- `ToolCall.Arguments` 保留模型原文。消費端核對授權與參數後執行，將結果放入 `Turns`，自行決定是否送下一輪。後續的使用者訊息放在 `Turn.Input`，排在同一輪的回覆與工具結果之後。可參考[串流與工具範例](../examples/model/conversation.go)。
 - `Metadata` 及圖片、PDF 以外的附件沒有對應欄位，會明確拒絕。
 
 狀態、事件與終止判斷的完整約定見 [P2 紀錄](tracking/p2.md#行為約定)。
@@ -201,6 +202,12 @@ result, err := client.Stream(ctx, request, rudy.RunOptions{OnTask: store.Save, O
 ### 保存與查回
 
 Rudy 提供可由消費端保存的任務紀錄，包含原來源、來源版本、目標、原訊息識別碼、已取得的任務識別碼及執行狀態。紀錄不含明文憑證。
+
+任務紀錄須在三個時間點保存：
+
+1. **送件前**　保存狀態為 `unknown` 的紀錄，包含固定的 `MessageID`。Corgi 另以 `Resolve` 取得目標一併保存，否則程序在收到回覆前中斷時無法查回。做法見[受管任務範例](../examples/corgi/task.go)。
+2. **取得任務編號時**　保存 `OnTask` 提供的紀錄。
+3. **呼叫返回時**　保存 `Result.Task`，包含發生錯誤的情況。結果不明時不會呼叫 `OnTask`，紀錄只在這裡。
 
 程序重啟後，先核對原始目的地及當下授權。已知任務識別碼時可直接查件。若送件回應遺失且缺少任務識別碼，可依來源能力查回。無法確認受理情況時，保留結果不明的狀態。
 
