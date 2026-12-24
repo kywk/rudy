@@ -159,19 +159,38 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
     bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade prepare -config <設定檔> -out <升級目錄> -rudy v0.1.3
     ```
 
-2. 逐案閱讀 `report.md`，依下表處理。一案失敗不影響其他案。
+    設定檔列出各專案的提交、模組目錄與檢查命令：
+
+    ```json
+    {
+      "projects": [
+        {
+          "name": "example",
+          "repo": "/絕對路徑/example",
+          "ref": "main",
+          "modules": ["."],
+          "checks": [{ "name": "test", "command": ["go", "test", "./..."], "timeout": "10m" }]
+        }
+      ]
+    }
+    ```
+
+    檢查命令沿用執行者的 `PATH`，須先備妥各專案需要的工具，例如 JDK、Python、Node.js 或 Docker 映像。`JAVA_HOME` 等其他環境變數須列入該專案的 `env` 才會傳入。
+
+2. 逐案閱讀 `report.md`，依下表處理。一案失敗不影響其他案，但命令的結束代碼會是 1。
 3. 工具只讀取已提交的內容。專案修正後須先提交，再以新的輸出目錄重跑。
 4. 各專案自行審查、合併與部署。維護者不代為合併。
+5. 處理完後刪除輸出目錄。其中含模組與建置快取，可能達數 GB。
 
 | 結果 | 處理 |
 | --- | --- |
-| `passed` | 在該專案的新分支套用 `upgrade.patch`，再執行該專案的完整驗收 |
+| `passed` | 從報告列出的提交建立新分支，套用 `upgrade.patch`，再執行該專案的完整驗收 |
 | `skipped` | 沒有使用 Rudy。若列出 `legacy_corgi_path`，仍須改用正式的 Corgi SDK 路徑 |
 | `unverified`，`checks_missing` | 沒有設定檢查。補上 `checks` 後重跑，驗證前不要套用修補檔 |
 | `blocked`，`replace_active` | 移除對 Rudy 或 Corgi SDK 的本機替換，改用正式版本 |
 | `blocked`，`legacy_corgi_path` | 將舊的 Corgi SDK 匯入路徑改為 `github.com/kywk/corgi/sdks/go` |
 | `blocked`，`downgrade` | 目標版本低於現用版本，確認指定的版號 |
-| `failed`，`checks_failed` | 比較升級前後的結果。升級前就失敗的檢查屬原有問題，其餘對照變更紀錄 |
+| `failed`，`checks_failed` | 比較升級前後的結果。升級前就失敗時，先確認本機是否缺少檢查需要的工具，排除後才視為專案原有問題。其餘對照變更紀錄 |
 | `failed`，`version_mismatch` | 更新後實際採用的版本與指定不同。比對報告的版本表，找出拉高版本的相依。模組沒有程式引用 Rudy 時也會發生，確認是否仍需要這個相依 |
 | `failed`，`prepare_failed` | 無法準備副本，例如提交、模組或目錄不存在，或 `go.mod` 無法讀取。依原因訊息處理 |
 | `failed`，`update_failed` | `go get`、`go mod tidy` 或重建 `vendor` 失敗。查看 `<out>/<專案>/logs/` |
