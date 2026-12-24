@@ -29,7 +29,8 @@ func TestResultStates(t *testing.T) {
 			t.Parallel()
 			g := newRig(t)
 			g.editTask(rudytest.Get, func(task fields) {
-				task["status"] = state(tc.state)
+				task["contextId"] = json.RawMessage(`"context-1"`)
+				task["status"] = json.RawMessage(`{"state":"` + tc.state + `","timestamp":"2026-01-01T00:00:00Z"}`)
 				if tc.state != completed {
 					delete(task, "artifacts")
 					delete(task, "metadata")
@@ -45,6 +46,9 @@ func TestResultStates(t *testing.T) {
 			wantStatus(t, res, tc.status)
 			if got := string(res.Metadata["a2a.state"]); got != `"`+tc.state+`"` {
 				t.Errorf("a2a.state %s", got)
+			}
+			if c, at := string(res.Metadata["a2a.contextId"]), string(res.Metadata["a2a.timestamp"]); c != `"context-1"` || at != `"2026-01-01T00:00:00Z"` {
+				t.Errorf("a2a.contextId %s a2a.timestamp %s", c, at)
 			}
 			if res.TaskID != "task-1" || res.Task == nil || res.Task.TaskID != "task-1" {
 				t.Errorf("%+v", res)

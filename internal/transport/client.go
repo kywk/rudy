@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path"
 	"slices"
@@ -20,6 +21,7 @@ import (
 type client struct {
 	endpoint, proxy *url.URL
 	allow           []string
+	pin             netip.Addr // 零值時查 DNS。
 	headers         http.Header
 	ref, key        string
 	resolver        rudy.CredentialResolver
@@ -36,6 +38,9 @@ func New(s rudy.Source) (*http.Client, error) {
 	c := &client{endpoint: policy.URL(s.Endpoint), proxy: policy.URL(s.Network.ProxyURL),
 		allow: slices.Clone(s.Network.Allowlist), headers: s.Network.Headers.Clone(),
 		ref: s.CredentialRef, key: s.APIKeyHeader, resolver: s.Runtime.Credentials, timeout: s.Timeouts.Connect, limit: s.Network.MaxResponseBytes}
+	if s.Network.PinnedAddress != "" {
+		c.pin = netip.MustParseAddr(s.Network.PinnedAddress) // Validate 已核對。
+	}
 	if c.timeout == 0 {
 		c.timeout = 10 * time.Second
 	}
@@ -93,7 +98,13 @@ func (c *client) RoundTrip(req *http.Request) (*http.Response, error) {
 
 	ctx, cancel := context.WithTimeout(req.Context(), c.timeout)
 	defer cancel()
-	target, err := resolve(ctx, c.endpoint, c.allow)
+	var target string
+	var err error
+	if c.pin.IsValid() {
+		target, err = pinned(c.endpoint, []netip.Addr{c.pin}, c.allow)
+	} else {
+		target, err = resolve(ctx, c.endpoint, c.allow)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -47,6 +47,31 @@ func TestCardTrustValidate(t *testing.T) {
 	}
 }
 
+func TestPinnedAddressValidate(t *testing.T) {
+	for _, test := range []struct {
+		endpoint, pin string
+		allow         []string
+		want          error
+	}{
+		{"https://agent.invalid", "8.8.8.8", nil, nil},
+		{"https://8.8.8.8", "::ffff:8.8.8.8", nil, nil},
+		{"https://agent.invalid", "10.1.2.3", []string{"10.1.2.3"}, nil},
+		{"https://agent.invalid", "10.1.2.3", nil, EndpointDenied},
+		{"https://8.8.8.8", "8.8.4.4", nil, EndpointDenied},
+		{"https://agent.invalid", "169.254.169.254", []string{"agent.invalid"}, EndpointDenied},
+		{"https://localhost", "8.8.8.8", []string{"localhost"}, EndpointDenied},
+		{"https://agent.invalid", "agent.invalid", nil, InvalidConfig},
+		{"https://agent.invalid", "8.8.8.0/24", nil, InvalidConfig},
+		{"https://agent.invalid", "fe80::1%en0", nil, InvalidConfig},
+	} {
+		s := Source{ID: "synthetic", Version: "1", Kind: SourceAgent, Endpoint: test.endpoint,
+			Network: NetworkPolicy{PinnedAddress: test.pin, Allowlist: test.allow}}
+		if err := s.Validate(); !errors.Is(err, test.want) {
+			t.Errorf("%s %s: %v", test.endpoint, test.pin, err)
+		}
+	}
+}
+
 func TestResolvers(t *testing.T) {
 	t.Setenv("RUDY_SYNTHETIC", "sample")
 	for _, r := range []CredentialResolver{EnvResolver{}, MemoryResolver{"RUDY_SYNTHETIC": "sample"}} {

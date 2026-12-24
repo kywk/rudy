@@ -91,3 +91,38 @@ func TestAssembly(t *testing.T) {
 		})
 	}
 }
+
+// 脈絡與時間戳沿用來源原文，缺少或格式不符時不採用遠端 metadata 的同名內容。
+func TestTaskContext(t *testing.T) {
+	const spoofed = `"metadata":{"a2a.contextId":"spoofed","a2a.timestamp":"spoofed"}`
+	for name, test := range map[string]struct {
+		events             []string
+		context, timestamp string
+	}{
+		"任務": {[]string{`{"task":{"id":"t","contextId":"c\u002d1","status":{"state":"TASK_STATE_WORKING","timestamp":"2026-01-01T00:00:00Z"},` + spoofed + `}}`},
+			`"c\u002d1"`, `"2026-01-01T00:00:00Z"`},
+		"沒有提供": {[]string{`{"task":{"id":"t","status":{"state":"TASK_STATE_WORKING"},` + spoofed + `}}`}, "", ""},
+		"不是字串": {[]string{`{"task":{"id":"t","contextId":1,"status":{"state":"TASK_STATE_WORKING","timestamp":null},` + spoofed + `}}`}, "", ""},
+		"沒有狀態": {[]string{`{"task":{"id":"t","contextId":"c",` + spoofed + `}}`}, `"c"`, ""},
+		"狀態事件更新時間": {[]string{
+			`{"task":{"id":"t","contextId":"c","status":{"state":"TASK_STATE_WORKING","timestamp":"1"}}}`,
+			`{"statusUpdate":{"taskId":"t","status":{"state":"TASK_STATE_COMPLETED","timestamp":"2"}}}`}, `"c"`, `"2"`},
+		"新狀態沒有時間": {[]string{
+			`{"task":{"id":"t","contextId":"c","status":{"state":"TASK_STATE_WORKING","timestamp":"1"}}}`,
+			`{"statusUpdate":{"taskId":"t","contextId":"c","status":{"state":"TASK_STATE_COMPLETED"}}}`}, `"c"`, ""},
+		"只有狀態事件": {[]string{`{"statusUpdate":{"taskId":"t","contextId":"c","status":{"state":"TASK_STATE_FAILED","timestamp":"1"}}}`}, `"c"`, `"1"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := assembly{base: NewResult(rudy.StatusUnknown)}
+			for _, raw := range test.events {
+				a.apply([]byte(raw))
+			}
+			got := a.Result()
+			for key, want := range map[string]string{"a2a.contextId": test.context, "a2a.timestamp": test.timestamp} {
+				if raw, ok := got.Metadata[key]; string(raw) != want || ok != (want != "") {
+					t.Errorf("%s = %s, want %s", key, raw, want)
+				}
+			}
+		})
+	}
+}

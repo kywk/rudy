@@ -126,6 +126,17 @@ func (s Source) validateNetwork() error {
 			return EndpointDenied
 		}
 	}
+	if n.PinnedAddress != "" {
+		ip, err := netip.ParseAddr(n.PinnedAddress)
+		if err != nil || ip.Zone() != "" {
+			return InvalidConfig
+		}
+		u := policy.URL(s.Endpoint)
+		literal, err := netip.ParseAddr(u.Hostname())
+		if err == nil && literal.Unmap() != ip.Unmap() || !policy.Address(u, ip, n.Allowlist) {
+			return EndpointDenied
+		}
+	}
 	if s.APIKeyHeader != "" && (s.CredentialRef == "" || !policy.Header(s.APIKeyHeader, true)) {
 		return InvalidConfig
 	}

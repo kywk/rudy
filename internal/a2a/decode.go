@@ -90,6 +90,7 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	result := NewResult(rudy.StatusUnknown)
 	var in struct {
 		ID        string          `json:"id"`
+		ContextID json.RawMessage `json:"contextId"`
 		Status    json.RawMessage `json:"status"`
 		Artifacts json.RawMessage `json:"artifacts"`
 		Metadata  json.RawMessage `json:"metadata"`
@@ -100,6 +101,7 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	result.TaskID, result.Status = in.ID, rudy.StatusAccepted
 
 	valid := absent(in.Metadata) || json.Unmarshal(in.Metadata, &result.Metadata) == nil
+	keepString(&result, "a2a.contextId", in.ContextID)
 	var status taskStatus
 	valid = json.Unmarshal(in.Status, &status) == nil && valid
 	valid = status.apply(&result) && valid
@@ -126,13 +128,29 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	return result, valid
 }
 
+// keepString 以來源的 JSON 字串原文記下 key。來源沒有提供字串時移除，
+// 避免採用遠端 metadata 的同名內容。
+func keepString(result *rudy.Result, key string, raw json.RawMessage) {
+	var value *string
+	if json.Unmarshal(raw, &value) != nil || value == nil {
+		delete(result.Metadata, key)
+		return
+	}
+	if result.Metadata == nil {
+		result.Metadata = make(map[string]json.RawMessage)
+	}
+	result.Metadata[key] = raw
+}
+
 type taskStatus struct {
-	State   json.RawMessage `json:"state"`
-	Message json.RawMessage `json:"message"`
+	State     json.RawMessage `json:"state"`
+	Timestamp json.RawMessage `json:"timestamp"`
+	Message   json.RawMessage `json:"message"`
 }
 
 // apply 記下狀態原文並更新可辨識的狀態。無法辨識時回傳 false，不改變結果的狀態。
 func (s taskStatus) apply(result *rudy.Result) bool {
+	keepString(result, "a2a.timestamp", s.Timestamp)
 	var state *string
 	if json.Unmarshal(s.State, &state) != nil || state == nil {
 		return false

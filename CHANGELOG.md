@@ -2,6 +2,15 @@
 
 版本依[語意化版本](docs/release.md#版本與交付)編號。`v0.x` 可能調整公開介面，每版列出升級步驟。
 
+## 未發布
+
+### 新增
+
+- 任務結果的 `Result.Metadata` 增加 `a2a.contextId` 與 `a2a.timestamp`，內容是來源原文的 JSON 字串，適用外部 Agent 與 Corgi。來源沒有提供時沒有該鍵，也不採用遠端 metadata 的同名內容。
+- `Network.PinnedAddress` 限定來源主機只連到指定的 IP，TLS 仍核對原主機名稱。
+
+升級不需要修改程式。
+
 ## v0.1.0（2026-12-24）
 
 第一個供消費端整合的版本，以 Apache License 2.0 授權。已用真實 Corgi Gateway 與第一個消費端 Bloodhound 驗收，範圍與限制見[首案導入紀錄](docs/tracking/p6.md)。

@@ -182,3 +182,38 @@ func TestProxyTLS(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+// 網域無法解析，連得上即表示沒有查 DNS。TLS 仍核對原主機名稱。
+func TestPinnedAddress(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if host, _, _ := net.SplitHostPort(r.Host); r.TLS.ServerName != host {
+			t.Errorf("host %s, server name %s", r.Host, r.TLS.ServerName)
+		}
+	}))
+	defer server.Close()
+	_, port, _ := net.SplitHostPort(server.Listener.Addr().String())
+	roots := x509.NewCertPool()
+	roots.AddCert(server.Certificate())
+	get := func(host string) error {
+		s := source("https://" + host + ":" + port)
+		s.Network.PinnedAddress, s.Network.Allowlist = "127.0.0.1", []string{"127.0.0.1"}
+		s.Runtime.RootCAs = roots
+		client, err := New(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.Get(s.Endpoint)
+		if err == nil {
+			resp.Body.Close()
+		}
+		return err
+	}
+	// 測試憑證涵蓋 *.example.com，不涵蓋 agent.invalid。
+	if err := get("pinned.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	var mismatch x509.HostnameError
+	if err := get("agent.invalid"); !errors.As(err, &mismatch) {
+		t.Fatal(err)
+	}
+}

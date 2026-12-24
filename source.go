@@ -92,8 +92,11 @@ type CardTrust struct {
 type NetworkPolicy struct {
 	Allowlist            []string
 	PrivateHTTPEndpoints []string
-	ProxyURL             string
-	Headers              http.Header // 僅限非機密標頭。
+	// PinnedAddress 是來源主機唯一可連線的 IP，設定後不查來源的 DNS。
+	// TLS 仍核對原主機名稱，內網 IP 仍須核准。不影響代理的位址。
+	PinnedAddress string
+	ProxyURL      string
+	Headers       http.Header // 僅限非機密標頭。
 	// MaxResponseBytes 是單次回應本文解壓後的上限，事件串流以整條串流計算。
 	// 零值不限制。超過時回報 InvalidResponse，已送出的工作仍為結果不明。
 	MaxResponseBytes int64

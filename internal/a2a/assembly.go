@@ -130,10 +130,17 @@ func (a *assembly) task(raw json.RawMessage) bool {
 
 func (a *assembly) status(raw json.RawMessage) bool {
 	var in struct {
-		TaskID string     `json:"taskId"`
-		Status taskStatus `json:"status"`
+		TaskID    string          `json:"taskId"`
+		ContextID json.RawMessage `json:"contextId"`
+		Status    taskStatus      `json:"status"`
 	}
-	if json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) || !in.Status.apply(&a.base) {
+	if json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
+		return false
+	}
+	if !absent(in.ContextID) {
+		keepString(&a.base, "a2a.contextId", in.ContextID)
+	}
+	if !in.Status.apply(&a.base) {
 		return false
 	}
 	a.settle()
