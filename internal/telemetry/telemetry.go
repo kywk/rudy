@@ -23,8 +23,20 @@ type Operation struct {
 	retries  *int
 }
 
+type nestedKey struct{}
+
+// Nest 回傳供下一層公開操作使用的 context。該操作不另外觀測，重試計入 op。
+// 只可交給 Rudy 自己的操作，不可交給回呼。
+func (op *Operation) Nest() context.Context {
+	return context.WithValue(op.Context, nestedKey{}, op.retries)
+}
+
 // Start 在公開方法的開頭呼叫。沒有觀測器時仍另立計數，避免計入外層的操作。
 func Start(ctx context.Context, source rudy.Source, name string) *Operation {
+	if retries, _ := ctx.Value(nestedKey{}).(*int); retries != nil {
+		// 標示只對這一層有效，憑證解析器等由內部呼叫的程式仍可各自觀測。
+		return &Operation{Context: context.WithValue(ctx, nestedKey{}, (*int)(nil)), caller: ctx, retries: retries}
+	}
 	op := &Operation{caller: ctx, observer: source.Runtime.Observer, start: time.Now(),
 		seen: rudy.Observation{SourceID: source.ID, Kind: source.Kind, Operation: name}}
 	op.Context, op.retries = retry.Track(ctx)
