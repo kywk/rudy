@@ -48,3 +48,7 @@ P0～P5 交付可整合的候選版本。P6 以 Bloodhound 首次導入和隔離
 - [0007　分開回報執行狀態與結果驗證](docs/adr/0007-execution-and-verification.md)
 - [0008　以單一 Go Module 發布各管道](docs/adr/0008-single-go-module.md)
 - [0009　逐管道驗收並移除重複的通訊實作](docs/adr/0009-consumer-cutover.md)
+
+## 授權
+
+Copyright 2026 yu-zhi.chen。以 [Apache License 2.0](LICENSE) 授權，散布時請保留 [NOTICE](NOTICE)。
