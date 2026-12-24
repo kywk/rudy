@@ -2,6 +2,7 @@
 package candidate_test
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -83,7 +84,7 @@ func TestOtherErrorKinds(t *testing.T) {
 		kind  rudy.ErrorKind
 	}{
 		{"InvalidRequest", `{"text":1}`, func(r *rudy.Request, _ *rudy.RunOptions) { r.OutputSchema = []byte(`[]`) }, rudy.InvalidRequest},
-		{"UnsupportedCapability", `{"text":1}`, func(_ *rudy.Request, o *rudy.RunOptions) { o.RemoteDeadline = time.Now().Add(time.Hour) }, rudy.UnsupportedCapability},
+		{"UnsupportedCapability", `{"text":1}`, func(r *rudy.Request, _ *rudy.RunOptions) { r.Metadata = map[string]json.RawMessage{"k": []byte(`1`)} }, rudy.UnsupportedCapability},
 		{"InvalidResponse", `not-json`, nil, rudy.InvalidResponse},
 		{"VerificationFailed", `{}`, nil, rudy.VerificationFailed},
 	} {

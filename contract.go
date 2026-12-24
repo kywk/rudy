@@ -3,7 +3,6 @@ package rudy
 import (
 	"context"
 	"encoding/json"
-	"time"
 )
 
 // Runner 對指定來源執行一次工作，預設等待最終結果。
@@ -38,9 +37,8 @@ type Attachment struct {
 // RunOptions 的回呼為同步呼叫。回呼失敗時將錯誤交還呼叫端，
 // 不據此取消遠端工作或重新送件。
 type RunOptions struct {
-	OnTask         func(context.Context, TaskRecord) error // 取得任務編號後、開始等待前保存。
-	OnEvent        func(context.Context, Event) error      // nil 表示不訂閱串流。
-	RemoteDeadline time.Time                               // 保留給來源端執行期限。目前沒有來源支援，非零即拒絕，須留空。
+	OnTask  func(context.Context, TaskRecord) error // 取得任務編號後、開始等待前保存。
+	OnEvent func(context.Context, Event) error      // nil 表示不訂閱串流。
 }
 
 type Status string

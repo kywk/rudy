@@ -98,7 +98,8 @@ type NetworkPolicy struct {
 	ProxyURL      string
 	Headers       http.Header // 僅限非機密標頭。
 	// MaxResponseBytes 是單次回應本文解壓後的上限，事件串流以整條串流計算。
-	// 零值不限制。超過時回報 InvalidResponse，已送出的工作仍為結果不明。
+	// 零值採預設上限，一般回應 32 MiB，事件串流 256 MiB。正數同時套用兩者，-1 不限制。
+	// 超過時回報 InvalidResponse，已送出的工作仍為結果不明。
 	MaxResponseBytes int64
 }
 
@@ -112,7 +113,7 @@ type Runtime struct {
 	Credentials       CredentialResolver
 	RootCAs           *x509.CertPool
 	ClientCertificate *tls.Certificate
-	Transport         http.RoundTripper
+	Transport         *http.Transport // 只採用標頭上限、緩衝與等待時間等設定，不採用其撥號、代理與 TLS。
 	Observer          Observer
 }
 

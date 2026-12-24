@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -182,6 +183,56 @@ func TestProxyTLS(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+// 未設定上限時依請求種類採預設值，不採信回應的 Content-Type。
+func TestDefaultLimit(t *testing.T) {
+	var size int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", r.URL.Query().Get("type"))
+		io.CopyN(w, zeros{}, size)
+	}))
+	defer server.Close()
+	for _, test := range []struct {
+		name, media string
+		streaming   bool
+		limit, size int64
+		want        int64 // 可讀取的位元組，小於 size 時須回報 InvalidResponse。
+	}{
+		{"等於一般上限", "application/json", false, 0, defaultLimit, defaultLimit},
+		{"偽裝成串流", "text/event-stream", false, 0, defaultLimit + 1, defaultLimit},
+		{"等於串流上限", "text/event-stream", true, 0, defaultStreamLimit, defaultStreamLimit},
+		{"串流請求的一般回應", "application/json", true, 0, defaultStreamLimit + 1, defaultStreamLimit},
+		{"正數套用串流", "text/event-stream", true, 10, 11, 10},
+		{"不限制", "application/json", false, -1, defaultLimit + 1, defaultLimit + 1},
+		{"最大整數", "application/json", false, math.MaxInt64, 10, 10},
+	} {
+		s := source(server.URL)
+		s.Network.PrivateHTTPEndpoints = []string{server.URL}
+		s.Network.MaxResponseBytes, size = test.limit, test.size
+		client, err := New(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := t.Context()
+		if test.streaming {
+			ctx = Streaming(ctx)
+		}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"?type="+test.media, nil)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, err := io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if n != test.want || errors.Is(err, rudy.InvalidResponse) != (test.want < test.size) {
+			t.Errorf("%s：讀取 %d，%v", test.name, n, err)
+		}
+	}
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { return len(p), nil }
 
 // 網域無法解析，連得上即表示沒有查 DNS。TLS 仍核對原主機名稱。
 func TestPinnedAddress(t *testing.T) {

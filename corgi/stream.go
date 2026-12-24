@@ -9,6 +9,7 @@ import (
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/transport"
 )
 
 // errIdle 只作為取消原因，用來區分閒置逾時與呼叫端取消。
@@ -48,7 +49,7 @@ func (c *Client) open(ctx, live context.Context, base rudy.Result, start func(co
 	live, cancel := context.WithCancelCause(live)
 	unhook := context.AfterFunc(ctx, func() { cancel(nil) })
 	ex := &exchange{task: true, streaming: true}
-	stream, err := start(ex.observe(live))
+	stream, err := start(transport.Streaming(ex.observe(live)))
 	if ex.events == nil {
 		defer cancel(nil)
 		defer unhook()
@@ -136,9 +137,6 @@ func (c *Client) sendStream(ctx, live context.Context, req rudy.Request, opts ru
 	result := a2a.NewResult(rudy.StatusNotSent)
 	if err := validate(req); err != nil {
 		return result, err
-	}
-	if !opts.RemoteDeadline.IsZero() {
-		return result, refused(rudy.UnsupportedCapability, "remote deadline is not supported")
 	}
 	live, cancel := c.policy.WaitContext(live)
 	defer cancel()

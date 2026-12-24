@@ -4,7 +4,6 @@ import (
 	"context"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/agent"
@@ -117,29 +116,6 @@ func TestRunInvalidSource(t *testing.T) {
 				t.Error("無效設定不得連線或取憑證")
 			}
 		})
-	}
-}
-
-// RemoteDeadline 非零一律拒絕。
-func TestRunRemoteDeadline(t *testing.T) {
-	t.Parallel()
-	for _, kind := range kinds {
-		for _, mode := range modes {
-			t.Run(string(kind)+"/"+mode.name, func(t *testing.T) {
-				t.Parallel()
-				source, tr, _ := trapped(t, kind)
-				opts := mode.opts
-				opts.RemoteDeadline = time.Now().Add(time.Hour)
-				res, err := run(t.Context(), source, request("deadline"), opts)
-				wantKind(t, err, rudy.UnsupportedCapability, "")
-				if res.Status != rudy.StatusNotSent || res.Task != nil {
-					t.Errorf("%+v", res)
-				}
-				if tr.connections(t) != 0 {
-					t.Error("不得連線")
-				}
-			})
-		}
 	}
 }
 

@@ -609,11 +609,10 @@ func TestStreamPreconditions(t *testing.T) {
 		return func(doc map[string]any) { doc["capabilities"] = v }
 	}
 	cases := []struct {
-		name     string
-		card     func(map[string]any)
-		request  func(*rudy.Request)
-		deadline time.Time
-		kind     rudy.ErrorKind
+		name    string
+		card    func(map[string]any)
+		request func(*rudy.Request)
+		kind    rudy.ErrorKind
 	}{
 		{name: "名片宣告不支援串流", card: streaming(map[string]any{"streaming": false}), kind: rudy.UnsupportedCapability},
 		{name: "名片未宣告能力", card: streaming(map[string]any{}), kind: rudy.UnsupportedCapability},
@@ -621,8 +620,6 @@ func TestStreamPreconditions(t *testing.T) {
 		{name: "附件類型不支援", request: func(r *rudy.Request) {
 			r.Attachments = []rudy.Attachment{{Name: "a.png", MediaType: "image/png", Data: []byte("x")}}
 		}, kind: rudy.UnsupportedCapability},
-		{name: "指定遠端期限", deadline: time.Now().Add(time.Hour), kind: rudy.UnsupportedCapability},
-		{name: "遠端期限已過", deadline: time.Now().Add(-time.Hour), kind: rudy.UnsupportedCapability},
 		{name: "缺 MessageID", request: func(r *rudy.Request) { r.MessageID = "" }, kind: rudy.InvalidRequest},
 		{name: "輸入皆無", request: func(r *rudy.Request) { r.Input = rudy.Input{} }, kind: rudy.InvalidRequest},
 	}
@@ -640,7 +637,6 @@ func TestStreamPreconditions(t *testing.T) {
 				}
 				var rec recorder
 				opts := rec.options()
-				opts.RemoteDeadline = c.deadline
 				res, err := newClient(t, f.source()).Stream(testContext(t), req, opts)
 				assertNotSent(t, res, err, c.kind)
 				if len(rec.log) != 0 {

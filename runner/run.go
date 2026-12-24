@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,15 +20,13 @@ import (
 type tasks interface {
 	Send(context.Context, rudy.Request) (rudy.Result, error)
 	Stream(context.Context, rudy.Request, rudy.RunOptions) (rudy.Result, error)
+	Get(context.Context, rudy.TaskRecord) (rudy.Result, error)
 	Wait(context.Context, rudy.TaskRecord) (rudy.Result, error)
 }
 
 // run 選擇管道並核對成果。ctx 供回呼使用，op 標示內部的操作。
 func run(ctx context.Context, op *telemetry.Operation, source rudy.Source, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
 	result := a2a.NewResult(rudy.StatusNotSent)
-	if !opts.RemoteDeadline.IsZero() {
-		return result, &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "remote deadline is not supported"}
-	}
 	var client tasks
 	var err error
 	policy := source.ReceiptPolicy
@@ -100,9 +99,37 @@ func await(ctx context.Context, op *telemetry.Operation, client tasks, req rudy.
 		}
 	}
 	if err != nil || result.Status != rudy.StatusAccepted {
-		return result, err
+		return complete(op.Nest(), client, result, err)
 	}
 	return client.Wait(op.Nest(), *result.Task)
+}
+
+// complete 在外部 Agent 送件即完成卻沒有成果時查件一次，不重送。Corgi 已自行查件。
+// 因沒有成果而未通過的結構驗證不採用，由 accept 以補查後的成果重新驗證。
+func complete(ctx context.Context, client tasks, result rudy.Result, err error) (rudy.Result, error) {
+	verified := &result.Verification
+	if err != nil && verified.Schema.Status != rudy.VerificationFailedStatus || !omitted(result) {
+		return result, err
+	}
+	verified.Status, verified.Reason, verified.Schema = verified.Receipt.Status, verified.Receipt.Reason, rudy.CheckResult{Status: rudy.Unverified}
+	latest, err := client.Get(ctx, *result.Task)
+	if err != nil {
+		return result, err
+	}
+	if latest.Status != rudy.StatusCompleted {
+		return result, &rudy.Error{Kind: rudy.InvalidResponse, Reason: "task is no longer completed"}
+	}
+	return latest, nil
+}
+
+// omitted 判斷外部 Agent 已完成的任務是否缺少成果，或成果為 null、空陣列。立即訊息沒有任務。
+func omitted(result rudy.Result) bool {
+	if result.Status != rudy.StatusCompleted || result.TaskID == "" || result.Task.Target.Kind != rudy.SourceAgent {
+		return false
+	}
+	// RawOutput 是可解析的成果陣列原文，null 已視為沒有成果。
+	rest := bytes.TrimLeft(result.RawOutput, "[ \t\r\n")
+	return len(rest) == 0 || rest[0] == ']'
 }
 
 // follow 訂閱事件。取得任務後中斷時改以查件等待，兩者共用等待期限。
@@ -122,7 +149,7 @@ func follow(ctx context.Context, op *telemetry.Operation, client tasks, timeouts
 	result, err := client.Stream(live, req, wrapped)
 	interrupted := errors.Is(err, rudy.Unavailable) || errors.Is(err, rudy.Timeout)
 	if failed || !interrupted || result.TaskID == "" || result.Status != rudy.StatusAccepted || live.Err() != nil {
-		return result, err
+		return complete(live, client, result, err)
 	}
 	return client.Wait(live, *result.Task)
 }

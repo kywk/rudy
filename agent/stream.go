@@ -11,9 +11,6 @@ import (
 
 // stream 開啟一次串流並讀到任務結束。ctx 供回呼使用，live 供 Rudy 的請求使用，另加整體期限。
 func (c *Client) stream(ctx, live context.Context, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
-	if !opts.RemoteDeadline.IsZero() {
-		return a2a.NewResult(rudy.StatusNotSent), &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "remote deadline is not supported"}
-	}
 	live, cancel := c.policy.WaitContext(live)
 	defer cancel()
 	target, err := c.prepare(live, req, true)

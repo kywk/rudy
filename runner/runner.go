@@ -26,6 +26,7 @@ type Candidate struct {
 }
 
 // Run 對指定來源執行一次工作並等待最終結果，至多送出一次。
+// 外部 Agent 回報完成卻沒有附上成果時，保存任務後查件一次。查件失敗時仍為 completed。
 // 錯誤為 nil 且 Status 為 completed 時，成果符合 OutputSchema 與回條政策。
 // 取得錯誤時仍須檢查 Status 與 Task，已完成但驗證失敗的工作不可據此重送。
 func (Runner) Run(ctx context.Context, source rudy.Source, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {

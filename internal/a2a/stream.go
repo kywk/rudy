@@ -12,6 +12,7 @@ import (
 	"github.com/a2aproject/a2a-go/v2/a2aclient"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/transport"
 )
 
 // errIdle 只作為取消原因，用來區分閒置逾時與呼叫端取消。
@@ -55,7 +56,7 @@ func (c *Client) Subscribe(ctx, live context.Context, policy retry.Policy, targe
 func (c *Client) open(ctx, live context.Context, policy retry.Policy, protocol rudy.Protocol, base rudy.Result, send func(context.Context, a2aclient.Transport)) (*Stream, rudy.Status, error) {
 	live, cancel := context.WithCancelCause(live)
 	unhook := context.AfterFunc(ctx, func() { cancel(nil) })
-	request, ex := observe(live)
+	request, ex := observe(transport.Streaming(live))
 	ex.streaming = true
 	send(request, c.transport(protocol))
 	if ex.events == nil {
@@ -168,7 +169,8 @@ func (s *Stream) read() ([]byte, error) {
 		return nil, err
 	}
 	// 有些來源在最後一筆事件後直接關閉連線，沒有送出空行。
-	if s.lines.Err() == nil && json.Valid(data) {
+	// 巢狀過深的內容也交由解析回報格式錯誤，不當成連線中斷。
+	if s.lines.Err() == nil && (json.Valid(data) || tooDeep(data)) {
 		return data, nil
 	}
 	return nil, s.ex.fail(rudy.Unavailable, "")

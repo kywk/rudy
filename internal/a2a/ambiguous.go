@@ -23,11 +23,26 @@ func init() {
 
 // Unambiguous 檢查協定物件及其下層是否沒有重複欄位。encoding/json 不分大小寫比對欄位並採用最後一個，
 // 其他解析器可能採用第一個或只認完全相同的名稱，因此重複時無法確認來源的意思。
-// 格式錯誤不在此回報，由之後的解析處理。
-func Unambiguous(raw []byte) bool { return unique(raw, true) }
+// 巢狀超過 maxDepth 時立即停止並回傳 false。其他格式錯誤不在此回報，由之後的解析處理。
+func Unambiguous(raw []byte) bool {
+	unique, shallow := scan(raw, true)
+	return unique && shallow
+}
 
-// Distinct 只檢查最外層，供逐層解析保留其他已確認的部分。
-func Distinct(raw []byte) bool { return unique(raw, false) }
+// Distinct 只檢查最外層的欄位，供逐層解析保留其他已確認的部分。深度限制同 Unambiguous。
+func Distinct(raw []byte) bool {
+	unique, shallow := scan(raw, false)
+	return unique && shallow
+}
+
+// tooDeep 判斷巢狀是否超過 maxDepth。
+func tooDeep(raw []byte) bool {
+	_, shallow := scan(raw, false)
+	return !shallow
+}
+
+// maxDepth 與 encoding/json 的上限相同。超過時內容必然無法解析，不必為更深的層級配置記憶體。
+const maxDepth = 10000
 
 // layer 是掃描中尚未結束的物件或陣列。
 type layer struct {
@@ -37,12 +52,15 @@ type layer struct {
 	seen          map[string]bool
 }
 
-// unique 只掃描一次原文，耗時不隨巢狀深度增加。
-func unique(raw []byte, deep bool) bool {
+// scan 只掃描一次原文，耗時不隨巢狀深度增加。發現重複欄位或超過深度時立即停止。
+func scan(raw []byte, deep bool) (unique, shallow bool) {
 	var stack []layer
 	for i := 0; i < len(raw); i++ {
 		c := raw[i]
 		if c == '{' || c == '[' {
+			if len(stack) == maxDepth {
+				return true, false
+			}
 			check := true
 			if n := len(stack); n > 0 {
 				up := &stack[n-1]
@@ -68,7 +86,7 @@ func unique(raw []byte, deep bool) bool {
 				}
 			}
 			if i >= len(raw) {
-				return true
+				return true, true
 			}
 			if !top.key {
 				continue
@@ -79,11 +97,11 @@ func unique(raw []byte, deep bool) bool {
 			}
 			name := string(raw[start+1 : i])
 			if strings.Contains(name, `\`) && json.Unmarshal(raw[start:i+1], &name) != nil {
-				return true
+				return true, true
 			}
 			name = fold(name)
 			if top.seen[name] {
-				return false
+				return false, true
 			}
 			if top.seen == nil {
 				top.seen = make(map[string]bool)
@@ -91,7 +109,7 @@ func unique(raw []byte, deep bool) bool {
 			top.seen[name], top.nested = true, nested[name]
 		}
 	}
-	return true
+	return true, true
 }
 
 // fold 以 encoding/json 的規則忽略大小寫，含 K（U+212A）等非 ASCII 的對應字元。

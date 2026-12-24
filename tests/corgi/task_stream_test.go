@@ -211,22 +211,19 @@ func TestStreamResume(t *testing.T) {
 func TestStreamRejectedBeforeSending(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name     string
-		setup    func(*rig)
-		deadline time.Time
-		kind     rudy.ErrorKind
+		name  string
+		setup func(*rig)
+		kind  rudy.ErrorKind
 	}{
 		{"名片未宣告串流", func(g *rig) {
 			g.editCard(func(c *a2a.AgentCard) { c.Capabilities.Streaming = false })
-		}, time.Time{}, rudy.UnsupportedCapability},
-		{"遠端期限", func(*rig) {}, time.Now().Add(time.Hour), rudy.UnsupportedCapability},
-		{"別名暫停", func(g *rig) { g.Pause() }, time.Time{}, rudy.Unavailable},
+		}, rudy.UnsupportedCapability},
+		{"別名暫停", func(g *rig) { g.Pause() }, rudy.Unavailable},
 	} {
 		g := newRig(t)
 		tc.setup(g)
 		tr := &trace{}
 		opts := tr.options()
-		opts.RemoteDeadline = tc.deadline
 		res, err := g.client().Stream(t.Context(), req("x"), opts)
 		want(t, err, tc.kind)
 		if res.Status != rudy.StatusNotSent || res.Task != nil || len(tr.order) != 0 || g.Count(rudytest.Stream) != 0 {
