@@ -69,7 +69,18 @@ bash scripts/isolated.sh RU-19 local-01 bash tests/candidate/check.sh <完整提
 
 ## 跨專案批次升級
 
-維護工具尚未提供，以下為規劃的行為。工具與執行期 SDK 分離，負責準備變更及彙整結果，各消費端保留合併與部署權。
+`cmd/rudy-upgrade` 準備變更並彙整結果，與執行期 SDK 分離，各消費端保留合併與部署權。在 Rudy 原始碼目錄執行，支援 macOS 與 Linux：
+
+```sh
+go run ./cmd/rudy-upgrade inventory -config projects.json -out <新目錄> -rudy v0.1.0
+go run ./cmd/rudy-upgrade prepare -config projects.json -out <新目錄> -rudy v0.1.0
+```
+
+先用 `inventory` 查看版本差異與阻礙，再用 `prepare` 更新並執行回歸。設定檔列出各專案的儲存庫、模組與檢查命令，格式與各項規則見[介面約定](tracking/p7.md#ru-23-介面約定)。檢查命令會實際執行，工具不是沙箱，只列入可信任的命令。
+
+從 `<out>/report.md` 查看各案結果。採用時在該專案的新分支執行 `git apply <out>/<專案>/upgrade.patch`，再依該專案的流程審查、提交與部署。處理完後可直接刪除 `<out>`，其中含各案的模組與建置快取。
+
+處理順序如下：
 
 1. 盤點已導入 Rudy 的消費端、目前版本與依賴取得方式。
 2. 比對目標版本、最低 Go 版本、協定與 Corgi SDK 差異，列出受影響的專案。
