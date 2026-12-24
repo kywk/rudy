@@ -5,8 +5,16 @@ package corgi
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"regexp"
+	"strings"
+	"sync/atomic"
 
 	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/telemetry"
+	"github.com/kywk/rudy/internal/transport"
+	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 // 下列代碼放在 rudy.Error.SourceCode，表示 Gateway 已正常回覆，但目標不能接新工作。
@@ -19,7 +27,14 @@ const (
 )
 
 // Client 綁定單一 Corgi 來源，可並行使用。
-type Client struct{}
+type Client struct {
+	source rudy.Source
+	config rudy.CorgiConfig
+	policy retry.Policy
+	http   *http.Client
+	api    *sdk.Client
+	cached atomic.Pointer[snapshot] // 最近一次可快取的目錄。
+}
 
 // Agent 是目錄中的一個發布目標。內容為 Gateway 的宣告，送件前須以 Resolve 核對。
 type Agent struct {
@@ -78,30 +93,115 @@ type Resolved struct {
 	Card   Card
 }
 
+var externalID = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
+
 // New 只檢查設定，不連線、不取得憑證。來源種類不是 Corgi 時回報 InvalidConfig。
-func New(source rudy.Source) (*Client, error) { return nil, rudy.UnsupportedCapability }
+func New(source rudy.Source) (*Client, error) {
+	if source.Kind != rudy.SourceCorgi {
+		return nil, rudy.InvalidConfig
+	}
+	if err := source.Validate(); err != nil {
+		return nil, err
+	}
+	config := *source.Corgi
+	if source.CredentialRef == "" || source.Runtime.Credentials == nil || !segment(config.Alias) {
+		return nil, rudy.InvalidConfig
+	}
+	if config.ProjectID != "" && !segment(config.ProjectID) ||
+		config.ProjectID == "" && (!segment(config.ParentProjectID) || !externalID.MatchString(config.ExternalProjectID)) {
+		return nil, rudy.InvalidConfig
+	}
+	// 傳輸層每次請求都會解析憑證，改由 context 提供，整次操作才會使用同一份。
+	pinned := source
+	pinned.Runtime.Credentials = pinnedCredential{}
+	client, err := transport.New(pinned)
+	if err != nil {
+		return nil, err
+	}
+	c := &Client{source: source, config: config, http: record(client),
+		policy: retry.Policy{Timeouts: source.Timeouts, MaxReadRetries: source.MaxReadRetries}}
+	// 空白公鑰拒絕所有名片，取得公鑰後才以另一個用戶端取名片。
+	c.api = c.client(sdk.JWKS{})
+	return c, nil
+}
+
+// client 建立 SDK 用戶端。憑證由傳輸層加入，期限由 context 控制，兩者都不交給 SDK。
+func (c *Client) client(keys sdk.JWKS) *sdk.Client {
+	api := sdk.NewClient(c.source.Endpoint, "")
+	api.HTTPClient, api.Timeout, api.CardKeys = c.http, 0, &keys
+	return api
+}
+
+// segment 核對放入路徑的識別碼，條件與 SDK 相同，送出前即可分類。
+func segment(id string) bool {
+	return strings.TrimSpace(id) != "" && id != "." && id != ".." && !strings.ContainsAny(id, `/\`)
+}
+
+// observed 觀測一次公開操作。憑證只在開始時取得一次。
+func observed[T any](ctx context.Context, c *Client, name string, run func(context.Context) (T, error)) (T, error) {
+	op := telemetry.Start(ctx, c.source, name)
+	var out T
+	live, err := c.authorize(op.Context)
+	if err == nil {
+		out, err = run(live)
+	}
+	op.End("", rudy.Result{}, err)
+	return out, err
+}
 
 // CheckConnection 核對連線與專案權限，不建立子專案。子專案尚未建立不視為失敗。
-func (c *Client) CheckConnection(ctx context.Context) error { return rudy.UnsupportedCapability }
+func (c *Client) CheckConnection(ctx context.Context) error {
+	_, err := observed(ctx, c, "check_connection", func(ctx context.Context) (struct{}, error) {
+		if c.config.ProjectID == "" {
+			_, _, err := c.find(ctx)
+			return struct{}{}, err
+		}
+		_, err := c.directory(ctx, c.config.ProjectID)
+		return struct{}{}, err
+	})
+	return err
+}
 
 // Discover 列出專案內的發布目標。每次都向 Gateway 確認，內容未變時沿用同一身分與專案的快取。
 func (c *Client) Discover(ctx context.Context) (Directory, error) {
-	return Directory{}, rudy.UnsupportedCapability
+	return observed(ctx, c, "discover", func(ctx context.Context) (Directory, error) {
+		project, err := c.project(ctx)
+		if err != nil {
+			return Directory{}, err
+		}
+		agents, err := c.directory(ctx, project)
+		if err != nil {
+			return Directory{}, err
+		}
+		return Directory{ProjectID: project, Agents: agents}, nil
+	})
 }
 
 // Resolve 核對設定的發布別名、狀態、名片簽章與目的地。只有可接新工作時才回傳目標。
 // 已有任務的查件與取消不需要呼叫。
 func (c *Client) Resolve(ctx context.Context) (Resolved, error) {
-	return Resolved{}, rudy.UnsupportedCapability
+	return observed(ctx, c, "resolve", c.resolve)
 }
 
 // FindSubproject 依外部識別碼查找子專案，不建立。找不到時第二個值為 false。
 func (c *Client) FindSubproject(ctx context.Context) (Subproject, bool, error) {
-	return Subproject{}, false, rudy.UnsupportedCapability
+	sub, err := observed(ctx, c, "find_subproject", func(ctx context.Context) (*Subproject, error) {
+		sub, found, err := c.find(ctx)
+		if err != nil || !found {
+			return nil, err
+		}
+		return &sub, nil
+	})
+	if sub == nil {
+		return Subproject{}, false, err
+	}
+	return *sub, true, nil
 }
 
 // EnsureSubproject 沿用既有子專案，確認不存在時才建立一次。這是唯一會建立子專案的操作。
 // 錯誤符合 UnknownOutcome 時可能已經建立，須先查回，或以相同請求再呼叫。
 func (c *Client) EnsureSubproject(ctx context.Context, req SubprojectRequest) (Subproject, error) {
-	return Subproject{}, rudy.UnsupportedCapability
+	return observed(ctx, c, "ensure_subproject", func(ctx context.Context) (Subproject, error) {
+		return c.ensure(ctx, req)
+	})
 }
