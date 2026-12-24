@@ -1,6 +1,6 @@
 # Rudy 任務卡
 
-此處維護開發狀態。沿用 Q1～Q48，文件檢查 A00 獨立於產品驗收。P0、[P1](p1.md)、[P2](p2.md)、[P3](p3.md) 已結案，P5 的 [RU-16](p5-run.md)、[RU-17、RU-18](p5.md) 已完成。P4 的 [RU-13](corgi-rc1.md)、[RU-14](p4.md)、[RU-15](p4-tasks.md) 已完成。[RU-19](p5-candidate.md) 已交出候選版，[RU-20](p6.md#ru-20-結果) 已完成，[RU-21](p6.md#ru-21-結果) 已合回 Bloodhound `main`。[RU-22](p6.md#ru-22-結果) 已完成審查，待授權標記。下一批為 [RU-23](#ru-23-批次升級工具)。詳見[驗收與交接](handoff/start.md)。
+此處維護開發狀態。沿用 Q1～Q48，文件檢查 A00 獨立於產品驗收。P0、[P1](p1.md)、[P2](p2.md)、[P3](p3.md) 已結案，P5 的 [RU-16](p5-run.md)、[RU-17、RU-18](p5.md) 已完成。P4 的 [RU-13](corgi-rc1.md)、[RU-14](p4.md)、[RU-15](p4-tasks.md) 已完成。[RU-19](p5-candidate.md) 已交出候選版，[RU-20](p6.md#ru-20-結果) 已完成，[RU-21](p6.md#ru-21-結果) 已合回 Bloodhound `main`。[RU-22](p6.md#ru-22-結果) 已發布 `v0.1.0`。下一批為 [RU-23](#ru-23-批次升級工具)。詳見[驗收與交接](handoff/start.md)。
 
 | 狀態 | 意義 |
 | --- | --- |
