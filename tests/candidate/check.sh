@@ -36,16 +36,18 @@ go mod verify
 # 版本與校驗：沒有替換，相依版本與 Rudy 宣告一致，校驗值不衝突。
 version=$(go list -m -f '{{.Version}}' "$module")
 [[ $version == *"${rev:0:12}" ]] || fail "取得的 Rudy 是 $version"
-[[ -z $(go list -m -f '{{if .Replace}}{{.Path}}{{end}}' all) ]] || fail "存在 replace"
 git -C "$work/rudy.git" show "$rev:go.sum" > "$work/rudy.sum"
 while read -r path ver sum; do
     want=$(awk -v p="$path" -v v="$ver" '$1==p && $2==v {print $3}' "$work/rudy.sum")
     [[ -z $want || $want == "$sum" ]] || fail "$path $ver 校驗值不同"
 done < go.sum
+direct=0
 while read -r path ver; do
+    direct=$((direct + 1))
     got=$(go list -m -f '{{.Version}}' "$path")
     [[ $got == "$ver" ]] || fail "$path 是 $got，Rudy 宣告 $ver"
 done < <(git -C "$work/rudy.git" show "$rev:go.mod" | awk '/^require \(/{r=1;next} /^\)/{r=0} r && !/\/\/ indirect/{print $1, $2}')
+((direct > 0)) || fail "讀不到 Rudy 的直接相依"
 
 # 正式程式不載入模擬服務，只用單一管道時不連結其他管道的 SDK。
 probe() {
@@ -63,6 +65,8 @@ probe runner 'opentelemetry|rudytest|^testing$'
 
 # 離線：空的模組快取、停用代理與版本控制，只靠 vendor。
 go mod vendor
+grep -q "^# $module $version\$" vendor/modules.txt || fail "vendor 沒有 Rudy $version"
+if grep '=>' vendor/modules.txt; then fail "存在 replace"; fi
 if grep -rIlF "$HOME" --include='*.go' --include='*.mod' --include='modules.txt' . ; then fail "含開發機的絕對路徑"; fi
 unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
 mkdir "$work/empty"
