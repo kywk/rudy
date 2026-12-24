@@ -91,6 +91,9 @@ type NetworkPolicy struct {
 	PrivateHTTPEndpoints []string
 	ProxyURL             string
 	Headers              http.Header // 僅限非機密標頭。
+	// MaxResponseBytes 是單次回應本文解壓後的上限，事件串流以整條串流計算。
+	// 零值不限制。超過時回報 InvalidResponse，已送出的工作仍為結果不明。
+	MaxResponseBytes int64
 }
 
 // CredentialResolver 只在需要送出請求時依參照取得憑證。

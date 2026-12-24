@@ -4,6 +4,7 @@ package transport
 import (
 	"context"
 	"crypto/tls"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -24,6 +25,7 @@ type client struct {
 	resolver        rudy.CredentialResolver
 	base            *http.Transport
 	timeout         time.Duration
+	limit           int64
 }
 
 // New 不查 DNS 或讀取憑證。跨來源操作必須另建用戶端。
@@ -33,7 +35,7 @@ func New(s rudy.Source) (*http.Client, error) {
 	}
 	c := &client{endpoint: policy.URL(s.Endpoint), proxy: policy.URL(s.Network.ProxyURL),
 		allow: slices.Clone(s.Network.Allowlist), headers: s.Network.Headers.Clone(),
-		ref: s.CredentialRef, key: s.APIKeyHeader, resolver: s.Runtime.Credentials, timeout: s.Timeouts.Connect}
+		ref: s.CredentialRef, key: s.APIKeyHeader, resolver: s.Runtime.Credentials, timeout: s.Timeouts.Connect, limit: s.Network.MaxResponseBytes}
 	if c.timeout == 0 {
 		c.timeout = 10 * time.Second
 	}
@@ -154,5 +156,29 @@ func (c *client) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, rudy.EndpointDenied
 	}
 	resp.Request = req
+	if c.limit > 0 {
+		resp.Body = &limited{resp.Body, c.limit}
+	}
 	return resp, nil
+}
+
+// limited 在本文超過上限時中止讀取。剛好等於上限仍為完整回應。
+type limited struct {
+	io.ReadCloser
+	left int64
+}
+
+func (l *limited) Read(p []byte) (int, error) {
+	if l.left < 0 {
+		return 0, rudy.InvalidResponse
+	}
+	if int64(len(p)) > l.left+1 {
+		p = p[:l.left+1]
+	}
+	n, err := l.ReadCloser.Read(p)
+	l.left -= int64(n)
+	if l.left < 0 {
+		return n - 1, rudy.InvalidResponse
+	}
+	return n, err
 }

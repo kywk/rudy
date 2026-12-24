@@ -28,6 +28,7 @@ Rudy 預設驗證 TLS 憑證。消費端可按部署需求設定自訂 CA、mTLS
 - `Network.Allowlist` 接受主機名稱、IP 或 CIDR。對內網 HTTP，另用 `PrivateHTTPEndpoints` 逐一列出完整端點，核准範圍含該基底路徑下的請求。代理也要核准，且須支援 CONNECT。
 - `Runtime.RootCAs` 與 `Runtime.ClientCertificate` 用於 TLS。只向來源提供用戶端憑證。非機密標頭放在 `Network.Headers`，預設使用 Bearer 認證，企業金鑰可指定 `APIKeyHeader`。
 - `Runtime.Transport` 限用 `*http.Transport` 作為設定範本。採用壓縮開關、讀寫緩衝區、回應標頭大小與逾時、Expect-Continue 等待設定。撥號、代理和 TLS 由 Rudy 控制，其他 RoundTripper 會在驗證時被拒。
+- `Network.MaxResponseBytes` 限制單次回應本文解壓後的大小，事件串流以整條串流計算，預設不限制。超過時停止讀取並回報 `InvalidResponse`。推論與送件的結果仍為不明，不重送。查詢不重試。
 - 現階段拒絕重新導向。為避免底層透明重送，每次請求使用獨立的 HTTP/1.1 連線。這會增加新連線與 TLS 握手成本。
 
 ## 逾時與期限

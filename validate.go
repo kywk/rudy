@@ -99,6 +99,9 @@ func (s Source) validateCard() error {
 
 func (s Source) validateNetwork() error {
 	n := s.Network
+	if n.MaxResponseBytes < 0 {
+		return InvalidConfig
+	}
 	for _, entry := range n.Allowlist {
 		if _, err := netip.ParsePrefix(entry); err != nil && !policy.Host(entry) {
 			return InvalidConfig

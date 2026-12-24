@@ -13,7 +13,7 @@
 - **外部 Agent**　`agent` 支援 A2A 1.0 的名片核對、送件、查件、等待、取消、串流與接續。
 - **Corgi**　`corgi` 支援子專案、探索、受管任務、執行回條驗證、依訊息識別碼查回與停止查證。
 - **成果驗證**　`rudy.VerifyOutput` 依 JSON Schema 核對成果。回條與結構的驗證結果和任務狀態分開回報。
-- **連線**　目的地允許清單、自訂 CA、mTLS、HTTP 或 HTTPS 代理、企業金鑰標頭。推論與送件不自動重送，唯讀操作有限重試。
+- **連線**　目的地允許清單、自訂 CA、mTLS、HTTP 或 HTTPS 代理、企業金鑰標頭、回應大小上限。推論與送件不自動重送，唯讀操作有限重試。
 - **觀測**　`observe` 提供 slog，`observe/otelobserve` 提供 OpenTelemetry，均為選用。
 - **測試工具**　`rudytest` 提供三種來源的本機模擬服務與故障案例。
 
