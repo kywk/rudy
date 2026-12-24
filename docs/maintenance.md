@@ -51,19 +51,19 @@ use_go 1.26.0
 
 ## 發布版本
 
-以下以 `v0.1.3` 為例。推送與標記會公開內容且無法收回，須先取得授權。
+以下以 `v0.2.1` 為例。推送與標記會公開內容且無法收回，須先取得授權。
 
 ### 發布前
 
-1. **建立分支**　從最新的遠端 `main` 建立工作樹，分支名稱用 `release/v0.1.3`。分支與標籤同名時，Git 會優先採用標籤，合併時可能取錯對象。
+1. **建立分支**　從最新的遠端 `main` 建立工作樹，分支名稱用 `release/v0.2.1`。分支與標籤同名時，Git 會優先採用標籤，合併時可能取錯對象。
 
     ```sh
     git fetch origin
-    git worktree add --no-track -b release/v0.1.3 ~/workspace/worktrees/rudy/v013 origin/main
-    cd ~/workspace/worktrees/rudy/v013
+    git worktree add --no-track -b release/v0.2.1 ~/workspace/worktrees/rudy/v021 origin/main
+    cd ~/workspace/worktrees/rudy/v021
     ```
 
-2. **更新內容**　提交前改好[變更紀錄](../CHANGELOG.md)、`README.md` 的安裝指令、[release.md](release.md) 的目前版本與升級指令。標籤包含的文件之後無法修改。變更紀錄須列出相容性影響、升級步驟，以及 Go、協定與 Corgi SDK 的版本變動。
+2. **更新內容**　提交前改好[變更紀錄](../CHANGELOG.md)、`README.md` 的安裝指令、[release.md](release.md) 的目前版本與升級指令。標籤包含的文件之後無法修改。變更紀錄須列出相容性影響、升級步驟，以及 Go、協定與 Corgi SDK 的版本變動。 公開介面有變動時，先依[相容範圍](release.md#相容範圍)判斷要提高哪一級版號，再依 `tests/api` 檔案開頭的說明更新清單。測試會比對公開介面與 JSON 格式，未更新的變動會失敗。
 3. **驗證程式**　依[版本表](#準備環境)以三個 Go 版本執行，各用不同批號。逐版執行全部測試，因為同時跑多份 `tests/corgi` 會耗盡本機臨時埠。
 
     ```sh
@@ -82,7 +82,7 @@ use_go 1.26.0
 
     ```sh
     use_go 1.26.0
-    bash scripts/isolated.sh release pack1260-1 bash tests/candidate/check.sh "$(git rev-parse HEAD)" https://proxy.golang.org v0.1.3
+    bash scripts/isolated.sh release pack1260-1 bash tests/candidate/check.sh "$(git rev-parse HEAD)" https://proxy.golang.org v0.2.1
     ```
 
     預演會模擬外部消費端：下載正式版號、執行範例、核對相依，再以 `vendor` 在空快取下離線建置。它不需要推送，也不會在儲存庫建立標籤。
@@ -98,21 +98,21 @@ rev=<預演通過的完整提交>
 test "$(git rev-parse HEAD)" = "$rev" &&
 git fetch origin &&
 git merge-base --is-ancestor origin/main "$rev" &&
-git tag -a v0.1.3 -m "Rudy v0.1.3" "$rev" &&
-git push --atomic origin "${rev}:refs/heads/main" refs/tags/v0.1.3
+git tag -a v0.2.1 -m "Rudy v0.2.1" "$rev" &&
+git push --atomic origin "${rev}:refs/heads/main" refs/tags/v0.2.1
 ```
 
 任一步失敗就停止，不要單獨執行後面的命令。`${rev}` 的大括號不可省略，否則 zsh 會改變內容。
 
 - **遠端 `main` 已前進**　`merge-base` 會失敗。將遠端 `main` 併入發布分支，重跑驗證與預演，再重新執行。
-- **推送被拒絕**　以 `git ls-remote --tags origin v0.1.3` 查詢。沒有輸出時，以 `git tag -d v0.1.3` 刪除本機標籤後重試。遠端已有該標籤時，同樣刪除本機標籤，再改用下一個版號重新準備發布。
+- **推送被拒絕**　以 `git ls-remote --tags origin v0.2.1` 查詢。沒有輸出時，以 `git tag -d v0.2.1` 刪除本機標籤後重試。遠端已有該標籤時，同樣刪除本機標籤，再改用下一個版號重新準備發布。
 
 ### 發布後
 
 以公開來源與全新快取核對提交、校驗值及建置結果：
 
 ```sh
-bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3 "$rev" "h1:<預演的校驗值>"
+bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.2.1 "$rev" "h1:<預演的校驗值>"
 ```
 
 通過後，在本文件的版本表與該版紀錄補上結果，並通知消費端。最後回到主要工作樹更新 `main`，只清理這次建立的項目：
@@ -120,8 +120,8 @@ bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3
 ```sh
 cd <主要工作樹>
 git switch main && git pull --ff-only origin main
-git worktree remove ~/workspace/worktrees/rudy/v013
-git branch -d release/v0.1.3
+git worktree remove ~/workspace/worktrees/rudy/v021
+git branch -d release/v0.2.1
 chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/release
 ```
 
@@ -131,7 +131,7 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 
 1. 通知消費端停留在前一版，並說明影響範圍。
 2. 修正後發布下一個修訂版。
-3. 問題版本不應再被選用時，在新版的 `go.mod` 加入 `retract v0.1.3 // 原因`。消費端查詢更新時會看到提醒，已使用該版的專案仍可建置。
+3. 問題版本不應再被選用時，在新版的 `go.mod` 加入 `retract v0.2.1 // 原因`。消費端查詢更新時會看到提醒，已使用該版的專案仍可建置。
 
 ## 離線與內部來源
 
@@ -155,8 +155,8 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 1. 依[批次升級](release.md#跨專案批次升級)準備設定檔，先執行 `inventory`，再執行 `prepare`。兩次使用不同的輸出目錄。`PATH` 中的 Go 須符合所有專案的最低版本。隔離環境不讀取 `go env -w` 的設定，私有代理等設定須以環境變數提供：
 
     ```sh
-    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade inventory -config <設定檔> -out <盤點目錄> -rudy v0.1.3
-    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade prepare -config <設定檔> -out <升級目錄> -rudy v0.1.3
+    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade inventory -config <設定檔> -out <盤點目錄> -rudy v0.2.1
+    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade prepare -config <設定檔> -out <升級目錄> -rudy v0.2.1
     ```
 
     設定檔列出各專案的提交、模組目錄與檢查命令：

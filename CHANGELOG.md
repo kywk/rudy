@@ -2,6 +2,28 @@
 
 版本依[語意化版本](docs/release.md#版本與交付)編號。`v0.x` 可能調整公開介面，每版列出升級步驟。
 
+## v0.2.0（2026-12-25）
+
+`v1` 前的介面調整，並訂出預定的[相容範圍](docs/release.md#相容範圍)。Go、協定與 Corgi 的版本需求和 `v0.1.2` 相同。
+
+### 不相容變更
+
+- `Network.MaxResponseBytes` 不填時改為有上限：一般回應 32 MiB，事件串流 256 MiB。先前不限制。需要更大的回應時明確設定，`-1` 表示不限制。
+- 移除 `RunOptions.RemoteDeadline`。先前沒有來源支援，填寫即被拒絕。
+- `Runtime.Transport` 的型別改為 `*http.Transport`。先前可傳入其他 `http.RoundTripper`，但驗證時會被拒絕。
+- 移除 `corgi` 套件的 `ReasonReceiptMissing`、`ReasonReceiptInvalid`、`ReasonReceiptPartial`、`ReasonReceiptDisabled`、`ReasonKeysUnavailable`，改用根套件的同名常數，字串不變。
+
+### 修正
+
+- 外部 Agent 回報完成但沒有附上成果時，`Run` 會查件一次取得成果，不重送。先前可能回報成功與空白成果，或誤報 `invalid_output`。`agent` 套件的專用介面不變。
+- A2A 協定訊息的 JSON 巢狀過深時立即停止解析，避免惡意回覆占用大量記憶體。
+
+### 升級步驟
+
+1. 執行 `go get github.com/kywk/rudy@v0.2.0` 與 `go mod tidy`，依編譯錯誤移除或改名上述項目。
+2. 確認是否會收到超過預設上限的回應，需要時設定 `Network.MaxResponseBytes`。
+3. 已保存的 `TaskRecord` 可直接沿用。
+
 ## v0.1.2（2026-12-24）
 
 補強對異常 A2A 回覆的處理，依 Airedale 的獨立驗收結果修正。Go、協定與 Corgi 的版本需求和 `v0.1.1` 相同。

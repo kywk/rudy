@@ -2,15 +2,29 @@
 
 Rudy 是供消費端專案共用的 Go 函式庫，讓各專案用一致的方式呼叫模型或委派任務給 Agent。消費端決定每次使用哪個來源，Rudy 負責執行呼叫。
 
-**目前可直連模型與外部 A2A 1.0 Agent，並可透過 Corgi 委派任務。** [`model`](model/client.go) 套件支援 Chat Completions 與 Responses 的一般請求、串流、工具呼叫格式及連線檢查，用法見[串流與工具範例](examples/model/conversation.go)。[`agent`](agent/client.go) 套件支援名片核對、送件、查件、等待、取消與事件串流，用法見[任務保存與接續範例](examples/agent/task.go)。[`corgi`](corgi/client.go) 套件支援子專案、探索、受管任務、回條驗證與停止查證，用法見[子專案範例](examples/corgi/provision.go)與[受管任務範例](examples/corgi/task.go)。[`runner`](runner/runner.go) 套件以同一個 `Run` 呼叫三種來源，並驗證成果結構與回條政策，用法見[切換來源範例](examples/runner/report.go)。[共用契約範例](examples/contract/consumer.go)示範如何注入 `Runner` 和判斷未知受理。[`observe`](observe/observe.go) 提供選用的 slog 與 OpenTelemetry 觀測，[`rudytest`](rudytest/server.go) 供消費端在測試中模擬三種來源，用法見[測試範例](examples/rudytest/consumer_test.go)。目前版本為 [v0.1.2](CHANGELOG.md)。
+**目前可直連模型與外部 A2A 1.0 Agent，並可透過 Corgi 委派任務。** [`model`](model/client.go) 套件支援 Chat Completions 與 Responses 的一般請求、串流、工具呼叫格式及連線檢查，用法見[串流與工具範例](examples/model/conversation.go)。[`agent`](agent/client.go) 套件支援名片核對、送件、查件、等待、取消與事件串流，用法見[任務保存與接續範例](examples/agent/task.go)。[`corgi`](corgi/client.go) 套件支援子專案、探索、受管任務、回條驗證與停止查證，用法見[子專案範例](examples/corgi/provision.go)與[受管任務範例](examples/corgi/task.go)。[`runner`](runner/runner.go) 套件以同一個 `Run` 呼叫三種來源，並驗證成果結構與回條政策，用法見[切換來源範例](examples/runner/report.go)。[共用契約範例](examples/contract/consumer.go)示範如何注入 `Runner` 和判斷未知受理。[`observe`](observe/observe.go) 提供選用的 slog 與 OpenTelemetry 觀測，[`rudytest`](rudytest/server.go) 供消費端在測試中模擬三種來源，用法見[測試範例](examples/rudytest/consumer_test.go)。目前版本為 [v0.2.0](CHANGELOG.md)。
 
 ```sh
-go get github.com/kywk/rudy@v0.1.2
+go get github.com/kywk/rudy@v0.2.0
 ```
 
-從[下一批開工交接](docs/tracking/handoff/start.md)開始。查看[文件導覽](docs/README.md)、[決策追蹤](docs/requirements/decisions.md)、[任務卡](docs/tracking/tasks.md)及[驗收矩陣](docs/requirements/acceptance.md)。
+業務程式只需準備來源與請求，換來源時不必改寫呼叫方式：
 
-## 第一版範圍
+```go
+source := rudy.Source{
+    ID: "summary", Version: "1", Kind: rudy.SourceModel,
+    Endpoint: "https://model.example.com/v1", Protocol: rudy.Responses,
+    Model: "sample", CredentialRef: "MODEL_API_KEY",
+    Runtime: rudy.Runtime{Credentials: rudy.EnvResolver{}},
+}
+result, err := runner.Runner{}.Run(ctx, source, rudy.Request{
+    RequestID: "request-1", Input: rudy.Input{Text: "請摘要這份報告"},
+}, rudy.RunOptions{})
+```
+
+使用前請先讀[消費端呼叫契約](docs/consumer-contract.md)，其他主題見[文件導覽](docs/README.md)。參與開發者從 [PM 交接](docs/tracking/handoff/start.md)開始。
+
+## 支援範圍
 
 | 呼叫方式 | 支援範圍 | 執行時需要 Corgi 嗎？ |
 | --- | --- | --- |
@@ -18,7 +32,7 @@ go get github.com/kywk/rudy@v0.1.2
 | 直連 Agent | A2A 1.0，支援 HTTP+JSON 與 JSON-RPC | 否 |
 | 透過 Corgi 委派 | 透過 Corgi 官方 Go SDK 呼叫已發布的 Agent | 是 |
 
-第一版提供 Go 函式庫。MCP 用戶端與伺服器、Bridge 主動連線與領件、本機 CLI Agent 留待後續評估。Agent 工作流程編排由消費端負責。
+目前只提供 Go 函式庫。MCP 用戶端與伺服器、Bridge 主動連線與領件、本機 CLI Agent 留待後續評估。Agent 工作流程編排由消費端負責。
 
 ## 呼叫與管理
 
@@ -38,7 +52,7 @@ Rudy 使用單一 Go Module `github.com/kywk/rudy`，最低版本為 Go 1.26.0�
 
 套件分工、版本政策、離線建置與共用測試方式見[模組設計、發布與升級](docs/release.md)。
 
-`v0.1.0` 以 Bloodhound 首次導入和隔離環境的真實 Corgi Gateway 完成驗收。`v0.x` 可能調整公開介面，升級前請先看[變更紀錄](CHANGELOG.md)。發布、升級協助與故障排除見[維護手冊](docs/maintenance.md)。進入 `v1.0.0` 前，至少兩個專案須正式導入，並完成一次跨專案升級演練。詳見[分批計畫](docs/tracking/implementation-plan.md)。
+`v0.1.0` 以 Bloodhound 首次導入和隔離環境的真實 Corgi Gateway 完成驗收。`v0.x` 可能調整公開介面，升級前請先看[變更紀錄](CHANGELOG.md)。`v1` 預定承諾的內容見[相容範圍](docs/release.md#相容範圍)。發布、升級協助與故障排除見[維護手冊](docs/maintenance.md)。進入 `v1.0.0` 前的待辦見[相容性審查](docs/tracking/v1/review.md)。
 
 ## 設計決策
 

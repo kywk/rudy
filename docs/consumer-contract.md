@@ -1,6 +1,6 @@
 # 消費端呼叫契約
 
-本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。三種管道分別由 [`model`](../model/client.go)、[`agent`](../agent/client.go) 與 [`corgi`](../corgi/client.go) 套件提供，[`runner`](../runner/runner.go) 提供統一執行入口。用語見[領域詞彙](../GLOSSARY.md)。
+本文件說明消費端如何呼叫 Rudy。根套件提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。三種管道分別由 [`model`](../model/client.go)、[`agent`](../agent/client.go) 與 [`corgi`](../corgi/client.go) 套件提供，[`runner`](../runner/runner.go) 提供統一執行入口。用語見[領域詞彙](../GLOSSARY.md)。
 
 ## Go 呼叫邊界
 
@@ -44,6 +44,7 @@ if result.Status != rudy.StatusCompleted {
 
 - 錯誤為 nil 且狀態為 `completed` 時，成果符合 `OutputSchema` 與設定的回條政策。政策允許缺少回條時，`Verification.Status` 仍為 `unverified`。
 - 至多送出一次。提供 `OnEvent` 時採用串流，來源不支援即拒絕。取得任務後串流中斷時，改以查件等待最終結果。
+- 外部 Agent 回報完成但沒有附上成果時，查件一次再驗證。查件失敗時保留 `completed` 與任務紀錄並回傳錯誤，不可重送。
 - 程序重啟後以 `agent` 或 `corgi` 的 `Recover`、`Wait` 接續。任務紀錄不含 Schema，取得成果後另以 `rudy.VerifyOutput` 驗證，並檢查回條結果。
 - 模型拒答或要求工具時回報 `InvalidResponse`，代碼為 `refusal` 或 `tool_calls`。需要工具的工作改用 `model` 套件。
 - `runner` 也提供 `CheckConnection`、`Discover`、`Capabilities` 與 `Probe`，供管理介面以同一方式檢查來源。
@@ -70,8 +71,10 @@ if result.Status != rudy.StatusCompleted {
 | `Verification` | 結果驗證狀態與原因，包含回條是否通過驗證 |
 | `Text` | 文字結果 |
 | `Data` | 結構化結果 |
+| `RawOutput` | 來源成果的原始位元組。需要重驗回條時保存這一項，`Data` 經 JSON 編碼後空白與跳脫字元可能改變 |
 | `Usage` | Token 數、成本、幣別與各項數值的來源 |
 | `TaskID` | 遠端任務識別碼，直接回覆時可能沒有 |
+| `Task` | 可保存的任務紀錄，直接回覆時為 nil |
 | `Receipt` | 來源提供的執行回條 |
 | `Metadata` | 其他回傳資訊 |
 
@@ -81,7 +84,7 @@ if result.Status != rudy.StatusCompleted {
 
 消費端可選擇訂閱串流事件。Rudy 提供共用的基本事件格式，並保留各協定特有的資訊。
 
-| 管道 | 第一版行為 |
+| 管道 | 行為 |
 | --- | --- |
 | 直連模型 | 支援文字與工具呼叫的串流輸出，工具仍由消費端執行 |
 | 直連 Agent | 支援 A2A 1.0 的 HTTP+JSON 與 JSON-RPC，依來源能力訂閱 SSE 任務事件 |
@@ -89,7 +92,7 @@ if result.Status != rudy.StatusCompleted {
 
 不使用串流時，消費端可採一般請求或查件。Agent 的事件串流中斷時，不能據此判定任務失敗或重新送件。已取得任務識別碼時，可向原來源查詢狀態。
 
-第一版不承諾相容舊版 A2A。Whippet 現有 Bridge 的 JSON-RPC 格式需另行核對，導入 Rudy 不要求同步遷移 Bridge。
+不承諾相容舊版 A2A。Whippet 現有 Bridge 的 JSON-RPC 格式需另行核對，導入 Rudy 不要求同步遷移 Bridge。
 
 ## 來源設定與憑證
 
@@ -115,7 +118,7 @@ if err := source.Validate(); err != nil {
 source.Runtime.Credentials = rudy.EnvResolver{}
 ```
 
-`Runtime` 不參與 JSON 序列化。設定中的來源 ID 與版本都要提供，載入後再注入程序內的解析器、憑證與觀測器。模型需指定模型名稱與協定。直連 Agent 可在名片核對後決定協定。Corgi 需要發布別名，另擇一指定既有專案或母專案與外部專案識別碼。
+`Runtime` 不參與 JSON 序列化。其餘欄位的 JSON 鍵等於 Go 欄位名稱，期限為奈秒整數，例如 `"Send": 10000000000` 是 10 秒。從檔案載入時使用 `DisallowUnknownFields`，避免拼錯欄位而失去安全限制。設定中的來源 ID 與版本都要提供，載入後再注入程序內的解析器、憑證與觀測器。模型需指定模型名稱與協定。直連 Agent 可在名片核對後決定協定。Corgi 需要發布別名，另擇一指定既有專案或母專案與外部專案識別碼。
 
 企業內網、代理伺服器、自訂憑證及傳輸設定均適用[連線與執行規則](operations.md)。通過設定格式驗證後，實際連線時仍須核對目的地。
 
@@ -201,7 +204,7 @@ result, err := client.Stream(ctx, request, rudy.RunOptions{OnTask: store.Save, O
 
 ### 保存與查回
 
-Rudy 提供可由消費端保存的任務紀錄，包含原來源、來源版本、目標、原訊息識別碼、已取得的任務識別碼及執行狀態。紀錄不含明文憑證。
+Rudy 提供可由消費端保存的任務紀錄，包含原來源、來源版本、目標、原訊息識別碼、已取得的任務識別碼及執行狀態。紀錄不含明文憑證。以 JSON 保存時鍵等於 Go 欄位名稱，讀取時須容許未知的鍵。保存格式的承諾見[相容範圍](release.md#相容範圍)。
 
 任務紀錄須在三個時間點保存：
 
@@ -265,7 +268,7 @@ verification:
 
 ## 用量與成本
 
-Rudy 統一呈現三種管道的用量，逐項區分來源回報、估算及未知。Corgi 提供 `usage/v1` 時，依契約取用該次工作回報的數值。
+Rudy 統一呈現三種管道的用量，逐項標示數值的來源。Rudy 目前只提供來源回報的數值，不自行估算，`Estimated` 保留給消費端與日後的來源。Corgi 提供 `usage/v1` 時，依契約取用該次工作回報的數值。
 
 | 資訊 | 表示方式 |
 | --- | --- |

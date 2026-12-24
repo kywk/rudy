@@ -14,7 +14,7 @@ bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑>
 - 第二個 `control-plane` Gateway 只供發布覆核的第二位管理者登入。
 - 未使用物件儲存，成果為內嵌內容。
 
-## 版本
+## 首次驗收的版本
 
 | 項目 | 版本 |
 | --- | --- |
@@ -26,7 +26,7 @@ bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑>
 
 ## 結果
 
-2026-12-24。23 項全部通過。較早的 Corgi `1f1e4f76` 通過 22 項，`TestWildcardTargets` 失敗。
+2026-12-24 首次驗收，23 項全部通過。後續版本的重跑結果見各版紀錄。較早的 Corgi `1f1e4f76` 通過 22 項，`TestWildcardTargets` 失敗。
 
 | 案例 | 內容 | 結果 |
 | --- | --- | --- |
