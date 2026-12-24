@@ -19,14 +19,16 @@
 - 所有命令都在工作樹根目錄，透過 [`scripts/isolated.sh`](../scripts/isolated.sh) 執行，快取與產物會放在 `~/workspace/tests/rudy/<卡號>/<批號>/`。
 - 隔離環境不會自動切換 Go 版本，執行前須將要驗證的 Go 放在 `PATH` 最前方。
 
-從儲存庫建立工作樹。沒有儲存庫時，先執行 `git clone https://github.com/kywk/rudy`。查核或協助升級時使用已發布的標籤：
+從儲存庫建立工作樹。沒有儲存庫時，先執行 `git clone https://github.com/kywk/rudy`。查核或協助升級時使用最新的 `main`，檢查腳本與手冊才會是同一版：
 
 ```sh
 mkdir -p ~/workspace/worktrees/rudy
-git fetch origin --tags
-git worktree add --detach ~/workspace/worktrees/rudy/check v0.1.2
+git fetch origin
+git worktree add --detach ~/workspace/worktrees/rudy/check origin/main
 cd ~/workspace/worktrees/rudy/check
 ```
+
+用完後回到主要工作樹，以 `git worktree remove ~/workspace/worktrees/rudy/check` 移除。
 
 切換 Go 版本。工具鏈同樣下載到 `~/workspace/`：
 
@@ -93,6 +95,7 @@ use_go 1.26.0
 
 ```sh
 rev=<預演通過的完整提交>
+test "$(git rev-parse HEAD)" = "$rev" &&
 git fetch origin &&
 git merge-base --is-ancestor origin/main "$rev" &&
 git tag -a v0.1.3 -m "Rudy v0.1.3" "$rev" &&
@@ -102,7 +105,7 @@ git push --atomic origin "${rev}:refs/heads/main" refs/tags/v0.1.3
 任一步失敗就停止，不要單獨執行後面的命令。`${rev}` 的大括號不可省略，否則 zsh 會改變內容。
 
 - **遠端 `main` 已前進**　`merge-base` 會失敗。將遠端 `main` 併入發布分支，重跑驗證與預演，再重新執行。
-- **推送被拒絕**　以 `git ls-remote --tags origin v0.1.3` 查詢。沒有輸出時，以 `git tag -d v0.1.3` 刪除本機標籤後重試。遠端已有該標籤時停止，改用下一個版號。
+- **推送被拒絕**　以 `git ls-remote --tags origin v0.1.3` 查詢。沒有輸出時，以 `git tag -d v0.1.3` 刪除本機標籤後重試。遠端已有該標籤時，同樣刪除本機標籤，再改用下一個版號重新準備發布。
 
 ### 發布後
 
@@ -115,6 +118,7 @@ bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3
 通過後，在本文件的版本表與該版紀錄補上結果，並通知消費端。最後回到主要工作樹更新 `main`，只清理這次建立的項目：
 
 ```sh
+cd <主要工作樹>
 git switch main && git pull --ff-only origin main
 git worktree remove ~/workspace/worktrees/rudy/v013
 git branch -d release/v0.1.3
