@@ -99,7 +99,9 @@ type NetworkPolicy struct {
 	Headers       http.Header // 僅限非機密標頭。
 	// MaxResponseBytes 是單次回應本文解壓後的上限，事件串流以整條串流計算。
 	// 零值採預設上限，一般回應 32 MiB，事件串流 256 MiB。正數同時套用兩者，-1 不限制。
-	// 超過時回報 InvalidResponse，已送出的工作仍為結果不明。
+	// 串流請求收到錯誤或非事件串流的回應時，採一般回應的上限。
+	// 超過時回報 InvalidResponse，已送出的工作仍為結果不明。A2A 與 Corgi 的事件串流
+	// 超過時視為中斷，回報 Unavailable，已受理的任務可改用查件接續。
 	MaxResponseBytes int64
 }
 

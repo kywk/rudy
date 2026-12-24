@@ -29,7 +29,7 @@ Rudy 預設驗證 TLS 憑證。消費端可按部署需求設定自訂 CA、mTLS
 - `Network.PinnedAddress` 指定來源主機唯一可連線的 IP，設定後不查來源的 DNS，TLS 仍核對原主機名稱。HTTPS 的內網 IP 仍須列入 `Allowlist`，已核准的 `PrivateHTTPEndpoints` 不必重複列出，禁用的位址仍會拒絕。端點本身是 IP 時兩者須相同。使用代理時，CONNECT 的目的地是這個 IP，代理的位址另行解析。
 - `Runtime.RootCAs` 與 `Runtime.ClientCertificate` 用於 TLS。只向來源提供用戶端憑證。非機密標頭放在 `Network.Headers`，預設使用 Bearer 認證，企業金鑰可指定 `APIKeyHeader`。
 - `Runtime.Transport` 限用 `*http.Transport` 作為設定範本。採用壓縮開關、讀寫緩衝區、回應標頭大小與逾時、Expect-Continue 等待設定。撥號、代理和 TLS 由 Rudy 控制。
-- `Network.MaxResponseBytes` 限制單次回應本文解壓後的大小，事件串流以整條串流計算。不填時一般回應為 32 MiB，事件串流為 256 MiB，`-1` 不限制。超過時停止讀取並回報 `InvalidResponse`。推論與送件的結果仍為不明，不重送。查詢不重試。A2A 與 Corgi 的事件串流超過時視為中斷，回報 `Unavailable`，已受理的任務可改用查件接續。
+- `Network.MaxResponseBytes` 限制單次回應本文解壓後的大小，事件串流以整條串流計算。不填時一般回應為 32 MiB，事件串流為 256 MiB，`-1` 不限制。串流請求收到錯誤或 `Content-Type` 不是 `text/event-stream` 的回應時，採一般回應的上限。超過時停止讀取並回報 `InvalidResponse`。推論與送件的結果仍為不明，不重送。查詢不重試。A2A 與 Corgi 的事件串流超過時視為中斷，回報 `Unavailable`，已受理的任務可改用查件接續。
 - 現階段拒絕重新導向。為避免底層透明重送，每次請求使用獨立的 HTTP/1.1 連線。這會增加新連線與 TLS 握手成本。
 
 ## 逾時與期限

@@ -68,7 +68,7 @@ P5 完成可整合候選版本，P6 以同一候選版本驗證 Bloodhound 和�
 | `ErrorKind`、`EventKind`、`Capability`、`Protocol`、`SourceKind` 等其他列舉 | 既有值不變，可能增加新值。`switch` 須有預設分支 |
 | `Source`、`TaskRecord`、`Result` 的 JSON | 鍵等於 Go 欄位名稱，期限為奈秒整數，`ErrorKind` 為數字。可能增加鍵，既有鍵的名稱與意義不變 |
 | `Reason*`、`Code*` 常數，以及 `refusal`、`tool_calls`、`TASK_STATE_*` 代碼 | 字串不變。其他由來源提供的 `SourceCode` 不在承諾內 |
-| `Result.Metadata` 的 `a2a.state`、`a2a.contextId`、`a2a.timestamp`、`model.refusal` | 名稱與意義不變。`a2a.` 與 `model.` 開頭的名稱保留給 Rudy |
+| `Result.Metadata` 的 `a2a.state`、`a2a.contextId`、`a2a.timestamp`、`model.refusal` | 名稱與意義不變。`a2a.` 與 `model.` 開頭的其他名稱保留給 Rudy 日後使用。來源自填的同前綴內容可能原樣出現，不可視為 Rudy 的判斷。`model.refusal` 只對模型來源有意義 |
 | Corgi 的 `Target.Endpoint` | 維持 `{Gateway}/v1/projects/{專案}/agents/{別名}/http/v1`，已保存的紀錄可繼續查件 |
 | 觀測的操作、屬性與指標名稱 | 既有名稱不變，可能增加 |
 | 最低 Go 版本 | 只在次版本提高，並列在變更紀錄 |

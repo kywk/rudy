@@ -184,11 +184,14 @@ func TestProxyTLS(t *testing.T) {
 	resp.Body.Close()
 }
 
-// 未設定上限時依請求種類採預設值，不採信回應的 Content-Type。
+// 未設定上限時，只有要求串流且確實收到成功的事件串流才放寬。
 func TestDefaultLimit(t *testing.T) {
 	var size int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", r.URL.Query().Get("type"))
+		if r.URL.Query().Has("status") {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
 		io.CopyN(w, zeros{}, size)
 	}))
 	defer server.Close()
@@ -201,7 +204,8 @@ func TestDefaultLimit(t *testing.T) {
 		{"等於一般上限", "application/json", false, 0, defaultLimit, defaultLimit},
 		{"偽裝成串流", "text/event-stream", false, 0, defaultLimit + 1, defaultLimit},
 		{"等於串流上限", "text/event-stream", true, 0, defaultStreamLimit, defaultStreamLimit},
-		{"串流請求的一般回應", "application/json", true, 0, defaultStreamLimit + 1, defaultStreamLimit},
+		{"串流請求的一般回應", "application/json", true, 0, defaultLimit + 1, defaultLimit},
+		{"串流請求的錯誤回應", "text/event-stream&status=500", true, 0, defaultLimit + 1, defaultLimit},
 		{"正數套用串流", "text/event-stream", true, 10, 11, 10},
 		{"不限制", "application/json", false, -1, defaultLimit + 1, defaultLimit + 1},
 		{"最大整數", "application/json", false, math.MaxInt64, 10, 10},

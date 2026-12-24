@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/netip"
@@ -26,7 +27,8 @@ const (
 
 type streamingKey struct{}
 
-// Streaming 標示以此 context 送出的請求為事件串流。上限依請求決定，不採信回應的 Content-Type。
+// Streaming 標示以此 context 送出的請求要求事件串流。回應確實是成功的事件串流時才採用較寬的上限，
+// 未標示的請求不因回應自稱串流而放寬。
 func Streaming(ctx context.Context) context.Context {
 	return context.WithValue(ctx, streamingKey{}, true)
 }
@@ -183,7 +185,7 @@ func (c *client) RoundTrip(req *http.Request) (*http.Response, error) {
 	limit := c.limit
 	if limit == 0 {
 		limit = defaultLimit
-		if req.Context().Value(streamingKey{}) != nil {
+		if req.Context().Value(streamingKey{}) != nil && eventStream(resp) {
 			limit = defaultStreamLimit
 		}
 	}
@@ -191,6 +193,12 @@ func (c *client) RoundTrip(req *http.Request) (*http.Response, error) {
 		resp.Body = &limited{resp.Body, limit}
 	}
 	return resp, nil
+}
+
+// eventStream 判斷回應是否為成功的事件串流。其他回應會整份讀入記憶體。
+func eventStream(resp *http.Response) bool {
+	media, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	return resp.StatusCode/100 == 2 && media == "text/event-stream"
 }
 
 // limited 在本文超過上限時中止讀取。剛好等於上限仍為完整回應。

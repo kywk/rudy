@@ -18,7 +18,8 @@ source := rudy.Source{
     Runtime: rudy.Runtime{Credentials: rudy.EnvResolver{}},
 }
 result, err := runner.Runner{}.Run(ctx, source, rudy.Request{
-    RequestID: "request-1", Input: rudy.Input{Text: "請摘要這份報告"},
+    RequestID: "request-1", MessageID: "message-1", // 送件前固定並保存。
+    Input: rudy.Input{Text: "請摘要這份報告"},
 }, rudy.RunOptions{})
 ```
 

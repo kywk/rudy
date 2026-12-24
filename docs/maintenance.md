@@ -211,6 +211,7 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 | `AuthenticationFailed`、`PermissionDenied` | 確認金鑰與授權範圍。Corgi 目錄對無效金鑰也回 `PermissionDenied` |
 | `UnsupportedCapability` | 來源沒有該能力，例如外部 Agent 不能依訊息識別碼查回。改用支援的操作或來源 |
 | `InvalidRequest`，Corgi 且沒有代碼 | 別名不存在或已下架 |
+| `Unavailable`，A2A 或 Corgi 的事件串流 | 串流中斷，或超過 `MaxResponseBytes`。有任務識別碼時以 `Get` 或 `Wait` 接續，不要重送 |
 | `Unavailable`，`agent_paused` | Agent 已暫停，不能送新件。既有任務仍可查件或取消，不要先呼叫 `Resolve` |
 | `RateLimited`、`QuotaExceeded` | 依 `RetryAfter` 等待，或調整 LLM Gateway 的額度。預算由 Gateway 管理 |
 | `Timeout` | 先看狀態是否為 `unknown`。本機等待到期不會取消遠端任務 |

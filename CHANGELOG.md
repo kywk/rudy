@@ -8,7 +8,7 @@
 
 ### 不相容變更
 
-- `Network.MaxResponseBytes` 不填時改為有上限：一般回應 32 MiB，事件串流 256 MiB。先前不限制。需要更大的回應時明確設定，`-1` 表示不限制。
+- `Network.MaxResponseBytes` 不填時改為有上限：一般回應 32 MiB，事件串流 256 MiB。先前不限制。需要更大的回應時明確設定，`-1` 表示不限制。外部 Agent 與 Corgi 的事件串流超過時回報 `Unavailable`，`Run` 會改用查件取得已受理任務的結果。
 - 移除 `RunOptions.RemoteDeadline`。先前沒有來源支援，填寫即被拒絕。
 - `Runtime.Transport` 的型別改為 `*http.Transport`。先前可傳入其他 `http.RoundTripper`，但驗證時會被拒絕。
 - 移除 `corgi` 套件的 `ReasonReceiptMissing`、`ReasonReceiptInvalid`、`ReasonReceiptPartial`、`ReasonReceiptDisabled`、`ReasonKeysUnavailable`，改用根套件的同名常數，字串不變。
