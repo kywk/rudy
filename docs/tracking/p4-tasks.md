@@ -32,7 +32,7 @@ RU-15 於 2026-12-24 通過。Go 1.26.12 整包競態測試與 Go 1.27.4 整包�
 ## 未驗與限制
 
 - 未連真實 Gateway，也未驗 Corgi 路徑的 TLS、代理與 mTLS 組合，由 RU-20 驗收。
-- 回覆與事件沒有大小上限。輸出結構與業務契約尚未驗證，屬 RU-16。
+- 回覆與事件沒有大小上限。輸出結構與業務契約由 [RU-16](p5-run.md) 驗證。
 - 停止時間以本機時鐘判斷是否過晚。消費端時鐘落後 Gateway 時，證據會暫時不採用，之後再查即可。
 - 由直連 Agent 執行的受管任務無法依訊息識別碼查回，也沒有停止證據。
 
@@ -84,7 +84,7 @@ RU-15 於 2026-12-24 通過。Go 1.26.12 整包競態測試與 Go 1.27.4 整包�
 | 簽章、任務、欄位或摘要不符，或沒有 JSON 片段 | `failed`、`invalid_receipt` | `failed`、`invalid_receipt` | 同上 |
 | 有回條但無法取得公鑰 | `unverified`、`receipt_keys_unavailable` | 同左 | 同上 |
 
-- `Verification.Receipt` 與整體的狀態及原因相同。`Schema` 維持 `unverified`，輸出結構由 RU-16 驗證。
+- `Verification.Receipt` 與整體的狀態及原因相同。`Schema` 由 [RU-16](p5-run.md#結構驗證) 驗證。
 - 有回條且政策不是 `disabled` 時，每次操作最多取一次公鑰，採 `Query` 期限並可重試，不跨操作快取。公鑰集合為空視為 `invalid_receipt`。
 - 呼叫端在取公鑰期間取消時，仍回傳成果與 `receipt_keys_unavailable`，不附錯誤。
 - 驗證通過後，紀錄的 `Target.AgentID` 為回條的 `agentId`。

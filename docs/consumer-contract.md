@@ -1,10 +1,10 @@
 # 消費端呼叫契約
 
-本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。直連模型與外部 Agent 已由 [`model`](../model/client.go)、[`agent`](../agent/client.go) 套件提供，Corgi 專案與探索由 [`corgi`](../corgi/client.go) 提供，Corgi 任務操作與統一執行入口依[任務卡](tracking/tasks.md)分批交付。用語見[領域詞彙](../GLOSSARY.md)。
+本文件記錄第一版已確認的行為。P1 提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。三種管道分別由 [`model`](../model/client.go)、[`agent`](../agent/client.go) 與 [`corgi`](../corgi/client.go) 套件提供，[`runner`](../runner/runner.go) 提供統一執行入口。用語見[領域詞彙](../GLOSSARY.md)。
 
 ## Go 呼叫邊界
 
-消費端只需匯入 `github.com/kywk/rudy`。可先用 `source.Validate()` 在本機檢查選定的來源，再將它交給實作下列介面的執行器。完整的[消費端範例](../examples/contract/consumer.go)可從外部模組編譯。
+業務程式只需依賴 `github.com/kywk/rudy` 的下列介面，由組裝端注入 `runner.Runner{}`。可先用 `source.Validate()` 在本機檢查選定的來源。完整的[消費端範例](../examples/contract/consumer.go)可從外部模組編譯。
 
 ```go
 type Runner interface {
@@ -27,6 +27,28 @@ type Runner interface {
 ### 等待結果或自行追蹤
 
 `Run` 預設等待最終結果。來源直接回覆時，Rudy 處理該次回覆。Agent 若先回傳任務編號，Rudy 在開始等待前呼叫消費端提供的回呼，讓消費端先保存任務紀錄。若消費端要自行安排查件時間，可用 `Send` 取得首次回覆，再視需要呼叫 `Get` 或 `Wait`。
+
+### 統一執行
+
+```go
+result, err := runner.Runner{}.Run(ctx, source, request, rudy.RunOptions{OnTask: store.Save})
+if err != nil {
+    // 先保存 result.Status 與 result.Task。已完成但驗證失敗，或結果不明時，都不可直接重送。
+    return err
+}
+if result.Status != rudy.StatusCompleted {
+    // 來源確認失敗、取消或拒絕時不附錯誤。
+    return errNotCompleted
+}
+```
+
+- 錯誤為 nil 且狀態為 `completed` 時，成果符合 `OutputSchema` 與設定的回條政策。政策允許缺少回條時，`Verification.Status` 仍為 `unverified`。
+- 至多送出一次。提供 `OnEvent` 時採用串流，來源不支援即拒絕。取得任務後串流中斷時，改以查件等待最終結果。
+- 程序重啟後以 `agent` 或 `corgi` 的 `Recover`、`Wait` 接續。任務紀錄不含 Schema，取得成果後另以 `rudy.VerifyOutput` 驗證，並檢查回條結果。
+- 模型拒答或要求工具時回報 `InvalidResponse`，代碼為 `refusal` 或 `tool_calls`。需要工具的工作改用 `model` 套件。
+- `runner` 也提供 `CheckConnection`、`Discover`、`Capabilities` 與 `Probe`，供管理介面以同一方式檢查來源。
+
+流程見[切換來源範例](../examples/runner/report.go)，完整約定見 [RU-16 紀錄](tracking/p5-run.md#行為約定)。
 
 ## 共用輸入與輸出
 
@@ -52,7 +74,7 @@ type Runner interface {
 | `Receipt` | 來源提供的執行回條 |
 | `Metadata` | 其他回傳資訊 |
 
-要求結構化輸出時，Rudy 解析 JSON，並依消費端指定的 `OutputSchema` 驗證格式。解析或驗證失敗時回報錯誤，不自動發起第二次推論。例如，Rudy 可驗證 `evidenceIds` 是字串陣列，消費端仍須逐筆核對證據是否存在、使用者是否有讀權，以及這些證據能否支持結論。
+要求結構化輸出時，Rudy 解析 JSON，並依消費端指定的 `OutputSchema` 驗證格式。解析或驗證失敗時回報錯誤，不自動發起第二次推論。沒有指定 `$schema` 時採 Draft 2020-12，不讀取外部文件，`pattern` 採 Go 正規表示式。專用介面送件時同樣驗證。例如，Rudy 可驗證 `evidenceIds` 是字串陣列，消費端仍須逐筆核對證據是否存在、使用者是否有讀權，以及這些證據能否支持結論。
 
 ## 串流與協定
 
@@ -130,7 +152,7 @@ reply, err := client.Stream(ctx, model.Request{Request: request, Tools: tools}, 
 - 先檢查 `error` 與 `Status`，再檢查 `Refusal`，最後才採用 `Text` 或 `ToolCalls`。模型拒答屬已完成的回覆，不回傳錯誤。
 - 連線後無法確認結果時，狀態為 `unknown`，錯誤符合 `rudy.UnknownOutcome`。已收到的部分文字與工具參數可能不完整，不可據此執行工具。
 - `ToolCall.Arguments` 保留模型原文。消費端核對授權與參數後執行，將結果放入 `Turns`，自行決定是否送下一輪。可參考[串流與工具範例](../examples/model/conversation.go)。
-- `Metadata` 及圖片、PDF 以外的附件沒有對應欄位，會明確拒絕。`OutputSchema` 目前只確認回覆是有效 JSON，尚未驗證結構。
+- `Metadata` 及圖片、PDF 以外的附件沒有對應欄位，會明確拒絕。
 
 狀態、事件與終止判斷的完整約定見 [P2 紀錄](tracking/p2.md#行為約定)。
 
@@ -232,7 +254,7 @@ verification:
 | `if_present` | 政策允許缺少回條，明示未驗證 | 驗證 Rudy 能辨識的格式，驗證失敗須明示原因 |
 | `disabled` | 明示未驗證 | 略過回條驗證，明示未驗證 |
 
-透過 Corgi 委派預設採 `required`，直連 Agent 預設採 `if_present`，直連模型不適用回條政策。未辨識格式、缺少回條、略過驗證及驗證失敗都不得標為已驗證。消費端若允許採用未驗證的成果，須明確設定。回條有效仍須通過消費端的業務與授權檢查。
+透過 Corgi 委派預設採 `required`，直連 Agent 預設採 `if_present`，直連模型不適用回條政策。未辨識格式、缺少回條、略過驗證及驗證失敗都不得標為已驗證。消費端若允許採用未驗證的成果，須明確設定。A2A 1.0 沒有標準回條，直連 Agent 設為 `required` 時送件前即拒絕。回條有效仍須通過消費端的業務與授權檢查。
 
 ## 用量與成本
 
