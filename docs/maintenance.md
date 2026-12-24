@@ -8,6 +8,7 @@
 
 | 版本 | 提交 | 模組校驗值 | 紀錄 |
 | --- | --- | --- | --- |
+| `v0.2.0`，含介面調整 | `0844f25b26c7e4f1ac2b9c07b9cd0d97b14a5fa5` | `h1:unPPEhw4sI5KSGrJaW4gW3CQ7rRcGreU7DDFmMISYRU=` | [介面約定與驗收](tracking/v1/v0.2.0.md#驗收結果) |
 | `v0.1.2` | `7db7774bd08988233cc2322966cedcf6cafe6b1f` | `h1:6LhpXfXWpUbsGElnSpy1yXHcqKiTjBIkHgnyudS18vc=` | [補強與驗收](tracking/p7.md#v012-補強) |
 | `v0.1.1`，首次附批次升級工具 | `23e47e45b4174f59b076fabe92a8236c8cb12358` | `h1:vnP4S5rLsJsOl/EX613rMa+zZzunstMlMSl2ZWMucgE=` | [工具](tracking/p7.md#ru-23-結果)、[補強與驗收](tracking/p7.md#v011-補強) |
 | `v0.1.0` | `aa26e2a64cb53e62b58d654e332355266256802a` | `h1:qK7jPfFsmXnkcWQrcFQKkQcUFar6fvQXavkgIyj+wl8=` | [交付審查](tracking/p6.md#ru-22-結果) |

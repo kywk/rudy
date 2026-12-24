@@ -18,7 +18,7 @@ Bloodhound、Whippet 與 Airedale 何時升級到 `v0.2.0` 與部署。隔離副
 
 - P0～P6 已合回 `main`，並推送到公開儲存庫 `github.com/kywk/rudy`。之後的推送仍須另行授權。提交與結果見 [P3](../p3.md)、[RU-14](../p4.md)、[RU-15](../p4-tasks.md)、[RU-16](../p5-run.md)、[RU-17、RU-18](../p5.md)、[RU-19](../p5-candidate.md)、[P6](../p6.md) 紀錄。Rudy 的工作樹、暫存分支、測試產物與子代理對話均已清理。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
 - 依[專案規範](../../../AGENTS.md)讀[產品規格](../../requirements/spec.md)、[架構](../../architecture/overview.md)與[任務卡](../tasks.md)。沿用 [Q1～Q48](../../requirements/decisions.md)，Q36 的最低版本為 Go 1.26.0。
-- 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。已發布 `v0.1.0`（`aa26e2a`）與 [`v0.1.1`](../p7.md#v011-補強)（`23e47e4`）、[`v0.1.2`](../p7.md#v012-補強)（`7db7774`），標籤不可移動。`v0.2.0` 的提交與校驗值以[維護手冊](../../maintenance.md#已發布版本)的版本表為準，表中沒有時先查遠端標籤。Whippet 已使用 `v0.1.2` 合回 `develop`（`9e49c7e`）。Airedale 已合回 `main`（`4da4068`），正式派工仍用原入口，切換前須先處理[驗收缺口](../p7.md#ru-25-結果)。兩者均未部署，已裁定的需求見 [P6](../p6.md#whippet-回報的需求)與 [P7](../p7.md#v011-補強)。
+- 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。已發布 `v0.1.0`（`aa26e2a`）與 [`v0.1.1`](../p7.md#v011-補強)（`23e47e4`）、[`v0.1.2`](../p7.md#v012-補強)（`7db7774`），標籤不可移動。最新版為 [`v0.2.0`](../v1/v0.2.0.md)（`0844f25`），校驗值見[維護手冊](../../maintenance.md#已發布版本)。Whippet 已使用 `v0.1.2` 合回 `develop`（`9e49c7e`）。Airedale 已合回 `main`（`4da4068`），正式派工仍用原入口，切換前須先處理[驗收缺口](../p7.md#ru-25-結果)。兩者均未部署，已裁定的需求見 [P6](../p6.md#whippet-回報的需求)與 [P7](../p7.md#v011-補強)。
 - Bloodhound 本機 `main`（`72dfffb`）已改用 Rudy，已推送、未部署。真實 Gateway 的驗收以 [tests/gateway](../../../tests/gateway/README.md) 重現。
 - Corgi SDK 使用[正式模組路徑](../corgi-rc1.md#正式模組路徑) `github.com/kywk/corgi/sdks/go` v0.1.0，可直接下載，不必映射來源。Corgi `main` 為 `df0f1632`，SDK 內容與 v0.1.0 相同。
 - `go mod download all` 會在 `go.sum` 寫入多餘校驗值，之後要執行 `go mod tidy`。
