@@ -138,6 +138,9 @@ func (Runner) Capabilities(ctx context.Context, source rudy.Source) ([]rudy.Capa
 // Agent 與 Corgi 沒有標準的試跑，回報 UnsupportedCapability 且不連線。
 func (Runner) Probe(ctx context.Context, source rudy.Source) (rudy.Result, error) {
 	result := a2a.NewResult(rudy.StatusNotSent)
+	if err := source.Validate(); err != nil {
+		return result, err
+	}
 	if source.Kind == rudy.SourceAgent || source.Kind == rudy.SourceCorgi {
 		return result, &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "source has no probe"}
 	}
