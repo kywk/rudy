@@ -1,16 +1,24 @@
 # Corgi RC1 對照
 
-2026-12-24。Corgi 已將 RC1（`f061159d`）合入 `main`，Changelog 仍標示尚未發布，遠端沒有標籤。三項缺口的修正已壓成一筆 `b85909cf` 合入 `main` 並推送，內容與先前驗收的 `b70e4a97` 完全相同，RU-14 以此版開發。之後補上[用量與暫停時查回](#用量與暫停時查回)，**Rudy 自 RU-15 起固定採用 `fef9d837`**。
+2026-12-24。Corgi 已將 RC1（`f061159d`）合入 `main`，Changelog 仍標示尚未發布，三項缺口的修正已壓成一筆 `b85909cf` 合入 `main` 並推送，內容與先前驗收的 `b70e4a97` 完全相同，RU-14 以此版開發。之後補上[用量與暫停時查回](#用量與暫停時查回)，RU-15 至 RU-18 以 `fef9d837` 驗收。使用者隨後同意[改用正式模組路徑](#正式模組路徑)，**Rudy 現在固定採用 `github.com/kywk/corgi/sdks/go` v0.1.0**。
 
 | 項目 | 值 |
 | --- | --- |
-| 提交 | `fef9d837b00829cac8cc5e3efd9569700714520c` |
-| `sdks/go` 子樹 | `a4b153adf3131796bc52217ec9778c7ac58c7263` |
-| Go 版本 | `v0.0.0-20261224013159-fef9d837b008` |
-| 模組 | `h1:w/jOY5BgitnfwEyWtbmQyIwGh1++vxtaHewyilyERKU=` |
-| go.mod | `h1:gvtWWuphPzuP8veRElgeejY4iDvo7amZs+DlykPKC4A=` |
+| 標籤 | `sdks/go/v0.1.0` |
+| 提交 | `1f1e4f76588b2efd73f5cba9ca4ee2a244da7077` |
+| `sdks/go` 子樹 | `` |
+| 模組 | `h1:QZuwRE8PVr5P9PAUy3K9KtTh3BChgNQIZv5GXZDMdXw=` |
+| go.mod | `h1:bJZXxGHJaKH1RP0m2mgPtyGJjPltQsg70wQIWRmzrxM=` |
 
-校驗值以 Go 1.26.12 從空快取自 GitHub 遠端下載計算。模組路徑 `github.com/whippet/corgi` 與實際儲存庫位置不同，仍須來源映射或消費端替換才能取得。本次只在子程序以 Git `insteadOf` 將 `https://github.com/whippet/corgi` 映射至 `git@github.com:kywk/corgi`。
+## 正式模組路徑
+
+原路徑 `github.com/whippet/corgi/sdks/go` 沒有對應的儲存庫，須設定來源映射才能下載，而且 `github.com/whippet` 是既有的 GitHub 帳號。2026-12-24 改為實際儲存庫的路徑並以標籤發布。公開型別與行為和 `fef9d837` 相同，Corgi 主程式仍使用原模組名稱。
+
+- **公開取得**　Go 1.26.12 在全新快取、沒有來源映射的環境，經公開模組代理與校驗服務取得 v0.1.0。校驗值與 Rudy 的 `go.sum` 一致，Rudy 可完整下載並建置。
+- **Corgi**　`integration/gateway-v1.sh` 的 32 個套件通過，四種模式可啟停。首次執行時 worker 模式未在 10 秒內就緒，當時主機負載偏高。單獨重跑該段，新舊版本各三次均正常，完整腳本重跑也通過。
+- **Rudy**　Go 1.26.12 整包競態測試、Go 1.27.4 整包測試、[RU-13 契約案例](../../tests/ru13)與[模擬服務案例](../../tests/rudytest)通過。
+
+標籤不可移動或重建，修正時發布下一個版本。
 
 ## 影響 Rudy 的變更
 
