@@ -83,7 +83,7 @@ func TestPrepareUpgradesWithoutTouchingSource(t *testing.T) {
 	r, p := prepare(t, repo, projectConfig{
 		Env: []string{"UPGRADE_TEST_LISTED"},
 		Checks: []checkConfig{
-			shell("env", `env; test -z "$UPGRADE_TEST_SECRET" && test -z "$GOFLAGS" && test "$UPGRADE_TEST_LISTED" = listed-value && go build ./...`),
+			shell("env", `env; test -z "$UPGRADE_TEST_SECRET" && test "$GOFLAGS" = -modcacherw && test "$UPGRADE_TEST_LISTED" = listed-value && go build ./...`),
 			shell("pollute", `echo junk > junk.txt; echo '// junk' >> go.mod; echo junk >> app.go; rm data; git -c user.name=x -c user.email=x@example.com commit -qam junk`),
 		},
 	}, "v0.1.0")
@@ -121,6 +121,9 @@ func TestPrepareUpgradesWithoutTouchingSource(t *testing.T) {
 				t.Errorf("%s 含有 %s", name, secret)
 			}
 		}
+	}
+	if err := os.RemoveAll(r.out); err != nil {
+		t.Errorf("輸出目錄無法直接刪除：%v", err)
 	}
 }
 

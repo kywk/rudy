@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -87,14 +88,18 @@ func TestArguments(t *testing.T) {
 func TestCheckEnvironment(t *testing.T) {
 	environ := []string{"PATH=/bin", "HOME=/h", "TZ=UTC", "TOKEN=x", "DB=y", "GOWORK=/w", "GOFLAGS=-v"}
 	got := strings.Join(checkEnv(environ, map[string]string{"GOPROXY": "p"}, []string{"DB", "GOWORK"}, []string{"TMPDIR=/t"}), "\n")
-	for _, want := range []string{"PATH=/bin", "HOME=/h", "TZ=UTC", "DB=y", "GOPROXY=p", "TMPDIR=/t"} {
+	for _, want := range []string{"PATH=/bin", "HOME=/h", "TZ=UTC", "DB=y", "GOPROXY=p", "TMPDIR=/t", "GOFLAGS=-modcacherw"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺少 %s", want)
 		}
 	}
-	for _, reject := range []string{"TOKEN", "GOWORK", "GOFLAGS"} {
+	for _, reject := range []string{"TOKEN", "GOWORK", "GOFLAGS=-v"} {
 		if strings.Contains(got, reject) {
 			t.Errorf("不應包含 %s", reject)
 		}
+	}
+	listed := checkEnv(environ, nil, []string{"GOFLAGS"}, nil)
+	if slices.Index(listed, "GOFLAGS=-v") < slices.Index(listed, goFlags) {
+		t.Errorf("列出 GOFLAGS 時應採執行者的值：%v", listed)
 	}
 }

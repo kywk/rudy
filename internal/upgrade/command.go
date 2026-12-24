@@ -36,6 +36,9 @@ func (c command) run(ctx context.Context) error {
 	return err
 }
 
+// goFlags 讓模組快取可寫，使用者才能直接刪除輸出目錄。
+const goFlags = "GOFLAGS=-modcacherw"
+
 // goSettings 是檢查命令也會取得的 Go 代理、校驗與工具鏈設定。
 var goSettings = []string{"GOPROXY", "GOSUMDB", "GONOSUMDB", "GONOPROXY", "GOPRIVATE", "GOVCS", "GOTOOLCHAIN"}
 
@@ -57,16 +60,17 @@ func goEnv(environ []string, settings map[string]string, isolated []string) []st
 	env := withoutEnv(environ, "GOFLAGS", "GOWORK", "GOROOT", "GOCACHEPROG",
 		"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_NAMESPACE",
 		"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+	env = append(env, goFlags)
 	for name, value := range settings {
 		env = append(env, name+"="+value)
 	}
 	return append(env, isolated...)
 }
 
-// checkEnv 是檢查命令的環境，只含約定的基底與設定列出的變數。
+// checkEnv 是檢查命令的環境，只含約定的基底與設定列出的變數。同名變數以後者為準，因此列出 GOFLAGS 時採執行者的值。
 func checkEnv(environ []string, settings map[string]string, names, isolated []string) []string {
 	allowed := map[string]bool{"PATH": true, "HOME": true, "USER": true, "LANG": true, "LC_ALL": true, "TZ": true}
-	var env []string
+	env := []string{goFlags}
 	for _, name := range goSettings {
 		env = append(env, name+"="+settings[name])
 	}
