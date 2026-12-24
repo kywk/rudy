@@ -214,7 +214,7 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 | `Unavailable`，`agent_paused` | Agent 已暫停，不能送新件。既有任務仍可查件或取消，不要先呼叫 `Resolve` |
 | `RateLimited`、`QuotaExceeded` | 依 `RetryAfter` 等待，或調整 LLM Gateway 的額度。預算由 Gateway 管理 |
 | `Timeout` | 先看狀態是否為 `unknown`。本機等待到期不會取消遠端任務 |
-| `InvalidResponse` | 來源格式錯誤、協定欄位重複、立即回覆不是 `ROLE_AGENT`，或超過 `MaxResponseBytes`。請來源修正，不要略過檢查 |
+| `InvalidResponse` | 來源格式錯誤、協定欄位重複、立即回覆不是 `ROLE_AGENT`，JSON 巢狀過深，或超過 `MaxResponseBytes`。請來源修正，不要略過檢查 |
 | `VerificationFailed` | 任務可能已完成。保留 `completed` 並查核回條或 Schema，不要重新派工 |
 
 ### 結果不明

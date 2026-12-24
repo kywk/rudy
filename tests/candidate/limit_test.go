@@ -99,8 +99,8 @@ func TestResponseLimitBoundary(t *testing.T) {
 		}
 	}
 	source := rudy.Source{ID: "x", Version: "1", Kind: rudy.SourceModel, Endpoint: "https://model.example.com/v1", Protocol: rudy.ChatCompletions, Model: "m",
-		Network: rudy.NetworkPolicy{MaxResponseBytes: -1}}
+		Network: rudy.NetworkPolicy{MaxResponseBytes: -2}}
 	if err := source.Validate(); !errors.Is(err, rudy.InvalidConfig) {
-		t.Errorf("負數上限：%v", err)
+		t.Errorf("-1 以外的負數上限：%v", err)
 	}
 }
