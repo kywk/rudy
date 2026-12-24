@@ -11,6 +11,31 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 
 `rudytest/`、`go.mod`、文件與合流由 PM 維護。
 
+## 結果
+
+RU-15 於 2026-12-24 通過。Go 1.26.12 整包競態測試與 Go 1.27.4 整包測試均通過，另有 `go vet`、格式、相依差異與模組校驗。Go 1.26.0 以獨立外部模組執行[受管任務範例](../../examples/corgi/task.go)的測試。測試主機為本機 macOS arm64，未使用 Docker。
+
+| 提交 | 內容 |
+| --- | --- |
+| `33ae994`、`3bd06a6` | SDK 版本、模擬 Gateway 用量、介面樁與行為約定 |
+| `4a49096` | 受管任務實作 |
+| `9d150fd` | 黑箱驗收 |
+
+- **獨立驗收**　[tests/corgi](../../tests/corgi) 的任務案例由未讀實作的驗收者撰寫，首次對實作執行即全數通過。驗收者在參考實作植入 95 項缺陷，全部抓到。
+- **PM 複核**　另對實作植入 37 項，黑箱抓到 35 項。其餘 2 項為模擬服務不會產生的內容，已補套件測試並確認抓到。合流後移除與黑箱重複的套件測試，`corgi` 合併語句涵蓋率 97.2%。
+- **官方 SDK**　以 `fef9d837` 重跑 [RU-13 契約案例](../../tests/ru13)與[模擬服務案例](../../tests/rudytest)，全部通過。
+- **獨立性**　根套件、`model`、`agent` 與 `observe` 不連結 Corgi SDK。
+- **測試環境**　整套 `tests/corgi` 每次約開 3,300 條連線。同時重複執行曾耗盡 macOS 臨時埠，連未改動的實作也會連線失敗。受影響的植入結果未採計，改以低並行、限定案例並先驗證基準的方式重做。
+
+乾淨環境的 SDK 來源映射同 [RU-14](p4.md#結果)。
+
+## 未驗與限制
+
+- 未連真實 Gateway，也未驗 Corgi 路徑的 TLS、代理與 mTLS 組合，由 RU-20 驗收。
+- 回覆與事件沒有大小上限。輸出結構與業務契約尚未驗證，屬 RU-16。
+- 停止時間以本機時鐘判斷是否過晚。消費端時鐘落後 Gateway 時，證據會暫時不採用，之後再查即可。
+- 由直連 Agent 執行的受管任務無法依訊息識別碼查回，也沒有停止證據。
+
 ## 行為約定
 
 沒有另外說明的規則，沿用 [P3](p3.md#行為約定) 的任務語意、[P4](p4.md#行為約定) 的來源與傳輸規則，以及 [P5](p5.md#觀測約定) 的觀測規則。
@@ -44,7 +69,7 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 
 - 只有查件的回覆作為最後成果。`Send`、`Cancel` 或串流得知任務 `completed` 時，另外查件一次。
 - 該次查件失敗時，回傳 `completed`、已取得的內容與紀錄，回條維持 `unverified`，並附上查件的錯誤，不含 `UnknownOutcome`。該次查件若尚未顯示完成，保留 `completed` 並回 `InvalidResponse`。
-- `Text`、`Data` 與 `Metadata` 規則同 P3，數值保留原文。全部成果只有一個 JSON 片段時，`RawOutput` 為該片段的原始位元組，可搭配 `Receipt` 離線重驗。其他情況為 `artifacts` 陣列原文。
+- `Text`、`Data` 與 `Metadata` 規則同 P3，數值保留原文。全部成果只有一個片段且為 JSON 時，`RawOutput` 為該片段的原始位元組，可搭配 `Receipt` 離線重驗。其他情況為 `artifacts` 陣列原文。
 - `Receipt` 為 metadata 中 receipt/v1 的原始 JSON，沒有則為空，任何政策下都保留。
 
 ### 回條驗證
@@ -69,7 +94,7 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 
 - 只採 usage/v1 的內容，來源標為 `reported`。Agent 沒有回報的 Token 數為未知，回報 0 則為 0。`TotalTokens` 一律未知，不自行加總。
 - 金額須為十進位數字，幣別須為三個大寫字母，否則成本為未知，其他欄位不受影響。
-- 沒有紀錄或官方 SDK 視為不可讀時，全部未知。失敗與取消的任務沒有用量。
+- 沒有紀錄或官方 SDK 視為不可讀時，全部未知。Gateway 的紀錄一定同時帶有金額與幣別，缺少任一項時 SDK 視為不可讀。失敗與取消的任務沒有用量。
 - 模型名稱與執行識別碼保留在 `Metadata` 的原文。用量由 Agent 自行回報，不在回條涵蓋範圍內。
 
 ### 等待、取消與停止
@@ -78,7 +103,7 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 - `Cancel` 同 P3。回覆不作為停止證據。
 - 查件得到 `cancelled` 且帶有 stop/v1 時核對證據：任務識別碼相符，`attemptId` 與 `agentId` 非空，紀錄已有 `AgentID` 時須相同，各時間為正整數、依取消、停止、釋放的順序不遞減，且不晚於本機時間。任何一項不符即整份不採用，不附錯誤。
 - 有停止時間時 `ProcessStopped` 為 true。另有釋放時間且官方 `ConfirmedStop` 成立時 `ResourcesReleased` 為 true。有釋放時間但沒有停止時間視為不符。沒有證據的欄位維持 nil，不填 false。紀錄中已為 true 的欄位不會退回。
-- 缺少取消時間視為不符。採用證據時，紀錄的 `Target.AgentID` 為證據的 `agentId`，`CheckStatus` 亦同。證據不改變 `CancelAccepted`。
+- 缺少取消時間視為不符。只有取消時間的證據仍可採用，停止欄位維持 nil。採用證據時，紀錄的 `Target.AgentID` 為證據的 `agentId`，`CheckStatus` 亦同。證據不改變 `CancelAccepted`。
 - `ConfirmStop` 查件一次，回傳更新後的證據。尚未取消或證據不全時不附錯誤，查件失敗時回傳紀錄原有的證據與該錯誤。
 - `Get`、`CheckStatus`、`Wait` 與 `Recover` 也會更新紀錄中的停止證據。
 
@@ -95,7 +120,7 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 - 規則同 P3 的事件與中斷恢復，另依本頁送件規則核對。名片未宣告 `streaming`，或設定 `RemoteDeadline`，為 `UnsupportedCapability`、`not_sent`。
 - 使用官方 SDK 的 `StreamMessage`、`SubscribeToTask` 與 `NextRaw`。`Raw` 為事件的原文，多行 `data` 以換行合併。
 - 串流只交付事件。任務結束後查件一次，以其結果作為回傳內容，因此回條、用量、停止證據與原始成果都與 `Get` 相同。查件失敗的處理同「完成後的成果」，其他結束狀態亦同。
-- 停在需要輸入或授權，或中途中斷時，不查件，規則同 P3。
+- 停在需要輸入或授權、中途中斷，或回呼失敗時，不查件，規則同 P3。最後一筆事件的回呼失敗亦同，紀錄已含任務識別碼，可再查件。
 - 收到立即訊息事件而尚無任務時，為 `InvalidResponse` 與 `UnknownOutcome`。
 - 未以空行結束的最後一筆事件不採用。
 

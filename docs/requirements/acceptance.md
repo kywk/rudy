@@ -1,6 +1,6 @@
 # 驗收矩陣
 
-本表列出測試設計及通過條件。A00 已通過。[P0](../tracking/handoff/p0.md) 提供工具鏈、相依限制及切換前行為的部分證據。[P1](../tracking/p1.md) 補上共用介面、連線及重試驗收，[P2](../tracking/p2.md) 以合成端點驗證 A07、A08 與模型部分的 A02、A03、A05，[P3](../tracking/p3.md) 以合成端點驗證 A09 與外部 Agent 部分的 A03、A04、A05、A10、A11、A12，[P4](../tracking/p4.md) 以合成 Gateway 驗證 A14 與 A03、A15 的專案與探索部分，各項產品驗收於對應階段完成。實際結果與版本由[任務卡](../tracking/tasks.md)追蹤。通用隔離規則見[驗證規範](../../.agent-rules/verification.md)。
+本表列出測試設計及通過條件。A00 已通過。[P0](../tracking/handoff/p0.md) 提供工具鏈、相依限制及切換前行為的部分證據。[P1](../tracking/p1.md) 補上共用介面、連線及重試驗收，[P2](../tracking/p2.md) 以合成端點驗證 A07、A08 與模型部分的 A02、A03、A05，[P3](../tracking/p3.md) 以合成端點驗證 A09 與外部 Agent 部分的 A03、A04、A05、A10、A11、A12，[P4](../tracking/p4.md) 以合成 Gateway 驗證 A14 與 A03、A15 的專案與探索部分，[受管任務](../tracking/p4-tasks.md)補上 Corgi 部分的 A10、A11、A12、A16、A18，各項產品驗收於對應階段完成。實際結果與版本由[任務卡](../tracking/tasks.md)追蹤。通用隔離規則見[驗證規範](../../.agent-rules/verification.md)。
 
 ## 交付判斷
 

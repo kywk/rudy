@@ -31,7 +31,7 @@ Rudy 透過官方 SDK 處理目錄分頁、快取與依發布別名查詢，取�
 
 ### 使用方式
 
-[`corgi`](../corgi/client.go) 套件已提供專案與探索。送件、查件與回條由 RU-15 提供。
+[`corgi`](../corgi/client.go) 套件提供專案、探索與[受管任務](#受管任務)。
 
 ```go
 client, err := corgi.New(source)
@@ -59,6 +59,35 @@ target, err := client.Resolve(ctx)
 - 業務契約只提供原文，Rudy 目前不以它驗證輸入。
 
 完整流程見[子專案範例](../examples/corgi/provision.go)，詳細約定見 [P4 紀錄](tracking/p4.md#行為約定)。
+
+## 受管任務
+
+```go
+result, err := client.Send(ctx, req)
+if result.Task != nil {
+    // 先保存，再處理 err。結果不明時只能查回，不可重送。
+    if saveErr := save(ctx, *result.Task); saveErr != nil {
+        return saveErr
+    }
+}
+```
+
+| 操作 | 用途 |
+| --- | --- |
+| `Send`、`Stream` | 重新核對目標後至多送出一次。`Stream` 另交付事件 |
+| `Get`、`CheckStatus`、`Wait`、`Subscribe` | 依紀錄查件、等待或重新訂閱。`CheckStatus` 不驗證回條 |
+| `Recover` | 送件回應遺失時，依訊息識別碼查回 |
+| `Cancel`、`ConfirmStop` | 要求取消一次，再查詢程序停止與資源釋放的證據 |
+
+- 除 `Send` 與 `Stream` 外，操作依任務紀錄進行，別名暫停不影響。仍由 Gateway 依目前憑證決定是否授權。
+- 採用成果前須確認 `Verification.Status` 為 `verified`。`Status` 為 `completed` 不代表回條有效。原因為 `receipt_keys_unavailable` 時可再次查件。
+- 回條只涵蓋一個 JSON 片段。Agent 應以單一 JSON 交付成果，另附文字或檔案時不算完整驗證。
+- 目標設有業務契約時，將指示放入 JSON 輸入，不使用 `Instruction`。`Metadata` 不會轉交，Rudy 會在送件前拒絕。
+- 用量由 Agent 自行回報，不受回條保護。沒有回報、失敗或取消時為未知。同一任務可能多次回報，以任務識別碼去重。
+- 取消成功不代表程序已停止。`ProcessStopped` 與 `ResourcesReleased` 為 nil 時表示仍待確認。
+- 由直連 Agent 執行的受管任務無法依訊息識別碼查回，也沒有停止證據。
+
+完整流程見[受管任務範例](../examples/corgi/task.go)，詳細約定見 [RU-15 紀錄](tracking/p4-tasks.md#行為約定)。
 
 ## 名片與執行回條
 
