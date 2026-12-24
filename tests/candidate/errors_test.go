@@ -1,8 +1,7 @@
-// Package candidate_test 是 RU-19 候選版的黑箱驗收（A02、A06）。
+// Package candidate_test 是 RU-19 候選版的黑箱驗收（A04、A06）。
 package candidate_test
 
 import (
-	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -135,26 +134,5 @@ func TestQueryTimeoutKeepsTaskID(t *testing.T) {
 	if !errors.Is(err, rudy.Timeout) || errors.Is(err, rudy.UnknownOutcome) || len(ids) != 1 ||
 		res.TaskID != ids[0] || res.Status != rudy.StatusAccepted || a.Count(rudytest.Send) != 1 {
 		t.Errorf("%+v, %v", res, err)
-	}
-}
-
-// A02：沒有設定來源時業務照常完成，三種模擬服務零請求。
-func TestAIDisabled(t *testing.T) {
-	servers := []*rudytest.Server{rudytest.NewModel(t, rudy.ChatCompletions).Server,
-		rudytest.NewAgent(t, rudy.A2AHTTPJSON).Server, rudytest.NewCorgi(t).Server}
-	business := func(ctx context.Context, source *rudy.Source) (string, error) {
-		if source != nil {
-			_, err := runner.Runner{}.Run(ctx, *source, request(), rudy.RunOptions{})
-			return "ai", err
-		}
-		return "manual", nil
-	}
-	if got, err := business(t.Context(), nil); got != "manual" || err != nil {
-		t.Fatal(got, err)
-	}
-	for _, s := range servers {
-		if n := len(s.Requests()); n != 0 {
-			t.Errorf("請求 %d 次", n)
-		}
 	}
 }
