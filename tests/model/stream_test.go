@@ -262,9 +262,6 @@ func TestStreamOutputSchema(t *testing.T) {
 				req.OutputSchema = schema
 				resp, err := stream(t, f, streamSource(f, p, rudy.CapabilityJSONSchema), req, nil)
 				assertStatus(t, resp.Status, rudy.StatusCompleted)
-				if resp.Verification.Schema.Status != rudy.Unverified {
-					t.Errorf("Verification.Schema = %q", resp.Verification.Schema.Status)
-				}
 				sent := decode(t, f.requests()[0].body)
 				key := "response_format"
 				if p.protocol == rudy.Responses {
@@ -274,16 +271,13 @@ func TestStreamOutputSchema(t *testing.T) {
 					t.Errorf("串流請求缺少 %s", key)
 				}
 				if name == "無效" {
-					assertKinds(t, err, rudy.InvalidResponse)
+					assertSchema(t, resp, err, noUsableJSON, rudy.InvalidResponse)
 					if len(resp.Data) != 0 {
 						t.Errorf("Data = %q", resp.Data)
 					}
-					assertNoLeak(t, err)
 					return
 				}
-				if err != nil {
-					t.Fatal(err)
-				}
+				assertSchema(t, resp, err, rudy.CheckResult{Status: rudy.Verified}, 0)
 				var got any
 				if json.Unmarshal(resp.Data, &got) != nil || !reflect.DeepEqual(got, map[string]any{"ok": true}) {
 					t.Errorf("Data = %q", resp.Data)
