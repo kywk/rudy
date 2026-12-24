@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCompile(t *testing.T) {
@@ -24,10 +25,13 @@ func TestCompile(t *testing.T) {
 		`{"$ref":"file:///etc/hosts"}`:        false,
 		`{"$ref":"https://example.com/a"}`:    false,
 		`{"$schema":"https://example.com/a"}`: false,
-		`{"items":{"$ref":"https://json-schema.org/draft/2020-12/schema"}}`:             false,
-		`{"$dynamicRef":"https://json-schema.org/draft/2020-12/schema#meta"}`:           false,
+		`{"items":{"$ref":"https://json-schema.org/draft/2020-12/schema"}}`:             true,
+		`{"$dynamicRef":"https://json-schema.org/draft/2020-12/schema#meta"}`:           true,
 		`{"$schema":"https://json-schema.org/draft/2020-12/meta/core","type":"object"}`: false,
-		`{"multipleOf":1e9999999}`: false,
+		`{"multipleOf":1e9999999}`:                  false,
+		`{"minimum":1e9999999}`:                     false,
+		`{"properties":{"a":{"maximum":-1E+4097}}}`: false,
+		`{"minimum":1e-4096,"maximum":1e4096}`:      true,
 	} {
 		if _, err := Compile([]byte(schema)); (err == nil) != ok || err != nil && !errors.Is(err, ErrSchema) {
 			t.Errorf("%s: %v", schema, err)
@@ -49,9 +53,12 @@ func TestCheck(t *testing.T) {
 		{`{"$schema":"http://json-schema.org/draft-07/schema#","format":"email"}`, `"x"`, ErrMismatch},
 		{`{}`, `{} {}`, ErrInvalid},
 		{`{}`, ``, ErrInvalid},
-		// 套件無法處理過大的指數，須視為不符而非中斷程序。
-		{`{"minimum":1}`, `1e9999999`, ErrMismatch},
-		{`{"uniqueItems":true}`, `[` + strings.Repeat(`1e9999999,`, 25) + `1]`, ErrMismatch},
+		{`{"$ref":"https://json-schema.org/draft/2020-12/schema"}`, `{"type":"string"}`, nil},
+		{`{"$ref":"https://json-schema.org/draft/2020-12/schema"}`, `{"type":"none"}`, ErrMismatch},
+		{`{"minimum":1}`, `1e4096`, nil},
+		{`{}`, `{"a":[1e4097]}`, ErrMismatch},
+		{`{}`, `1e-4097`, ErrMismatch},
+		{`{}`, `1e99999999999999999999`, ErrMismatch},
 	} {
 		schema, err := Compile([]byte(test.schema))
 		if err != nil {
@@ -59,6 +66,23 @@ func TestCheck(t *testing.T) {
 		}
 		if err := schema.Check([]byte(test.data)); err != test.want {
 			t.Errorf("%s %s: %v", test.schema, test.data, err)
+		}
+	}
+}
+
+// 大量指數過大的數值不可耗盡 CPU 或使套件 panic。
+func TestCheckExponents(t *testing.T) {
+	schema, err := Compile([]byte(`{"uniqueItems":true,"items":{"type":"integer","minimum":1,"multipleOf":3}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, number := range []string{`1e999999,`, `1e9999999,`} {
+		start := time.Now()
+		if err := schema.Check([]byte(`[` + strings.Repeat(number, 10000) + `1]`)); err != ErrMismatch {
+			t.Errorf("%s %v", number, err)
+		}
+		if elapsed := time.Since(start); elapsed > time.Second {
+			t.Errorf("%s %v", number, elapsed)
 		}
 	}
 }

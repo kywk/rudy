@@ -3,8 +3,9 @@ package validation
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
-	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -35,18 +36,18 @@ func Object(raw []byte) (*Schema, error) {
 func Compile(raw []byte) (_ *Schema, err error) {
 	defer recovered(&err, ErrSchema)
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-	if err != nil || vocabulary(doc) {
+	if err != nil || vocabulary(doc) || !bounded(doc) {
 		return nil, ErrSchema
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.DefaultDraft(jsonschema.Draft2020)
-	// 預設會讀取本機檔案，移除後外部參照一律失敗。
+	// 預設會讀取本機檔案，移除後只能參照文件本身與套件內建的標準 Schema。
 	compiler.UseLoader(nil)
 	if compiler.AddResource(location, doc) != nil {
 		return nil, ErrSchema
 	}
 	compiled, err := compiler.Compile(location)
-	if err != nil || !contained(reflect.ValueOf(compiled), make(map[*jsonschema.Schema]bool)) {
+	if err != nil {
 		return nil, ErrSchema
 	}
 	return &Schema{compiled}, nil
@@ -58,6 +59,9 @@ func (s *Schema) Check(data []byte) (err error) {
 	if err != nil {
 		return ErrInvalid
 	}
+	if !bounded(value) {
+		return ErrMismatch
+	}
 	defer recovered(&err, ErrMismatch)
 	if s.compiled.Validate(value) != nil {
 		return ErrMismatch
@@ -65,7 +69,7 @@ func (s *Schema) Check(data []byte) (err error) {
 	return nil
 }
 
-// recovered 處理套件的 panic。指數過大的數值無法比較，不可讓來源的內容中斷程序。
+// recovered 是最後防線，不可讓來源的內容使套件 panic 而中斷程序。
 func recovered(err *error, as error) {
 	if recover() != nil {
 		*err = as
@@ -79,43 +83,29 @@ func vocabulary(doc any) bool {
 	return strings.Contains(dialect, "/meta/")
 }
 
-var schemaType = reflect.TypeFor[*jsonschema.Schema]()
+// maxExponent 限制數值的指數。套件以精確分數運算，過大的指數會展開成巨大的整數，
+// 更大時則無法解析，使上下限失效。
+const maxExponent = 4096
 
-// contained 核對所有參照都在同一份文件內。套件內建的標準 Schema 不經載入器，須另外排除。
-func contained(v reflect.Value, seen map[*jsonschema.Schema]bool) bool {
-	switch v.Kind() {
-	case reflect.Interface:
-		return v.IsNil() || contained(v.Elem(), seen)
-	case reflect.Pointer:
-		if v.IsNil() {
+// bounded 核對整份內容的數值都在可處理的範圍內。
+func bounded(value any) bool {
+	switch value := value.(type) {
+	case json.Number:
+		i := strings.IndexAny(value.String(), "eE")
+		if i < 0 {
 			return true
 		}
-		if v.Type() == schemaType {
-			schema := v.Interface().(*jsonschema.Schema)
-			if seen[schema] {
-				return true
-			}
-			seen[schema] = true
-			if !strings.HasPrefix(schema.Location, location+"#") {
-				return false
-			}
-		} else if v.Type() != reflect.TypeFor[*jsonschema.DynamicRef]() {
-			return true
-		}
-		for i := range v.Elem().NumField() {
-			if v.Elem().Type().Field(i).IsExported() && !contained(v.Elem().Field(i), seen) {
+		exponent, err := strconv.Atoi(value.String()[i+1:])
+		return err == nil && -maxExponent <= exponent && exponent <= maxExponent
+	case []any:
+		for _, item := range value {
+			if !bounded(item) {
 				return false
 			}
 		}
-	case reflect.Slice:
-		for i := range v.Len() {
-			if !contained(v.Index(i), seen) {
-				return false
-			}
-		}
-	case reflect.Map:
-		for _, key := range v.MapKeys() {
-			if !contained(v.MapIndex(key), seen) {
+	case map[string]any:
+		for _, item := range value {
+			if !bounded(item) {
 				return false
 			}
 		}
