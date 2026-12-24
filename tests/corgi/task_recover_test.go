@@ -93,6 +93,7 @@ func TestRecoverLookupFails(t *testing.T) {
 		{"查無卻有任務", echo("unknown", one, true), rudy.InvalidResponse},
 		{"缺少清單", echo("unknown", `{}`, true), rudy.InvalidResponse},
 		{"多個任務", echo("found", `{"tasks":[{"id":"a"},{"id":"b"}]}`, true), rudy.InvalidResponse},
+		{"識別碼重複", echo("found", `{"tasks":[{"id":"task-2","id":"task-1"}]}`, true), rudy.InvalidResponse},
 		{"缺少識別碼", echo("found", `{"tasks":[{}]}`, true), rudy.InvalidResponse},
 		{"權限撤銷", func(c *call) { c.send(403, "application/problem+json", `{}`) }, rudy.PermissionDenied},
 		{"服務不可用", func(c *call) { c.send(503, "application/problem+json", `{}`) }, rudy.Unavailable},

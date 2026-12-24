@@ -83,7 +83,7 @@ Rudy 提供可用 Go `errors.Is` 判斷的錯誤類別。來源有提供時，�
 | `QuotaExceeded` | 額度不足 |
 | `Timeout` | 本次操作逾時 |
 | `Unavailable` | 服務不可用 |
-| `InvalidResponse` | 回應格式錯誤 |
+| `InvalidResponse` | 回應格式錯誤，含 A2A 協定欄位重複（不分大小寫）與立即回覆的角色不是 `ROLE_AGENT` |
 | `VerificationFailed` | 結果驗證失敗 |
 | `UnknownOutcome` | 無法確認是否受理或執行結果 |
 

@@ -280,6 +280,7 @@ func TestSendOutcome(t *testing.T) {
 		{"無法解析", body(200, "{"), rudy.StatusUnknown, rudy.InvalidResponse, ""},
 		{"尾端多餘", body(200, `{"task":{"id":"t","status":{"state":"TASK_STATE_WORKING"}}} x`), rudy.StatusUnknown, rudy.InvalidResponse, ""},
 		{"立即訊息", body(200, `{"message":{"messageId":"m","role":"ROLE_AGENT","parts":[{"text":"hi"}]}}`), rudy.StatusUnknown, rudy.InvalidResponse, ""},
+		{"欄位大小寫重複", body(200, `{"task":{"id":"t","ID":"u","status":{"state":"TASK_STATE_WORKING"}}}`), rudy.StatusUnknown, rudy.InvalidResponse, ""},
 		{"中斷", func(*call) { abortCall() }, rudy.StatusUnknown, rudy.Unavailable, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

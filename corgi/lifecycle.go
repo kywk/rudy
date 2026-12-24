@@ -233,12 +233,15 @@ func (c *Client) recover(ctx context.Context, record rudy.TaskRecord) (rudy.Resu
 // lookup 依訊息識別碼查回任務識別碼。
 func (c *Client) lookup(ctx context.Context, record rudy.TaskRecord) (string, error) {
 	var task sdk.Object
-	_, err := c.call(ctx, retry.Query, func(ctx context.Context) (err error) {
+	ex, err := c.call(ctx, retry.Query, func(ctx context.Context) (err error) {
 		task, err = c.api.RecoverTask(ctx, published(record.Target), record.MessageID)
 		return err
 	})
 	if err != nil {
 		return "", err
+	}
+	if !a2a.Unambiguous(ex.body) {
+		return "", ex.fail(rudy.InvalidResponse)
 	}
 	id, _ := task["id"].(string)
 	if id == "" {

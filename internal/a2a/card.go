@@ -79,7 +79,7 @@ func (c *Cards) Fetch(ctx context.Context) (Card, error) {
 		card.Digest = true
 	}
 	var in *cardFields
-	if json.Unmarshal(raw, &in) != nil || in == nil {
+	if !Unambiguous(raw) || json.Unmarshal(raw, &in) != nil || in == nil {
 		return Card{}, ex.fail(rudy.InvalidResponse, "")
 	}
 	if trust.SigningKeyRef != "" {

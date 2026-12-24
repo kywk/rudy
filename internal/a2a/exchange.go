@@ -98,7 +98,7 @@ func (ex *exchange) payload(ctx context.Context, protocol rudy.Protocol) ([]byte
 // rpcResult 取出 JSON-RPC 的 result 原文，或分類其錯誤。
 func (ex *exchange) rpcResult(body []byte) ([]byte, rudy.Status, error) {
 	var in rpcReply
-	if json.Unmarshal(body, &in) != nil || (in.Error == nil) == absent(in.Result) {
+	if !Unambiguous(body) || json.Unmarshal(body, &in) != nil || (in.Error == nil) == absent(in.Result) {
 		return nil, rudy.StatusUnknown, ex.fail(rudy.InvalidResponse, "")
 	}
 	if in.Error == nil {
@@ -144,7 +144,7 @@ func (ex *exchange) httpError(protocol rudy.Protocol) *rudy.Error {
 	var reason string
 	if protocol == rudy.A2AJSONRPC {
 		var in rpcReply
-		if json.Unmarshal(ex.body, &in) == nil && in.Version == "2.0" && in.Error != nil {
+		if Unambiguous(ex.body) && json.Unmarshal(ex.body, &in) == nil && in.Version == "2.0" && in.Error != nil {
 			reason = rpcReasons[in.Error.Code]
 		}
 	} else {
@@ -173,7 +173,7 @@ func restReason(body []byte) string {
 			Details []json.RawMessage `json:"details"`
 		} `json:"error"`
 	}
-	if json.Unmarshal(body, &in) != nil {
+	if !Unambiguous(body) || json.Unmarshal(body, &in) != nil {
 		return ""
 	}
 	for _, raw := range in.Error.Details {

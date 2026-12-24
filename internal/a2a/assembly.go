@@ -51,7 +51,7 @@ func (a *assembly) Result() rudy.Result {
 func (a *assembly) apply(raw []byte) (rudy.Event, bool) {
 	event := rudy.Event{Kind: rudy.EventProtocol, Raw: raw}
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil {
+	if !distinct(raw) || json.Unmarshal(raw, &fields) != nil || fields == nil {
 		return event, false
 	}
 	maps.DeleteFunc(fields, func(_ string, value json.RawMessage) bool { return absent(value) })
@@ -132,12 +132,13 @@ func (a *assembly) status(raw json.RawMessage) bool {
 	var in struct {
 		TaskID    string          `json:"taskId"`
 		ContextID json.RawMessage `json:"contextId"`
-		Status    taskStatus      `json:"status"`
+		Status    json.RawMessage `json:"status"`
 	}
-	if json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
+	if !distinct(raw) || json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
 		return false
 	}
-	if !in.Status.apply(&a.base) {
+	status, valid := decodeStatus(in.Status)
+	if !status.apply(&a.base) {
 		return false
 	}
 	if !absent(in.ContextID) {
@@ -145,8 +146,8 @@ func (a *assembly) status(raw json.RawMessage) bool {
 	}
 	a.settle()
 	var ok bool
-	a.note, ok = in.Status.text()
-	return ok || len(a.artifacts) != 0
+	a.note, ok = status.text()
+	return valid && (ok || len(a.artifacts) != 0)
 }
 
 // settle 在任務結束或需要呼叫端處理時停止讀取。
@@ -161,7 +162,7 @@ func (a *assembly) artifact(raw json.RawMessage) (string, bool) {
 		Append   bool            `json:"append"`
 		Artifact json.RawMessage `json:"artifact"`
 	}
-	if json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
+	if !distinct(raw) || json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
 		return "", false
 	}
 	item, ok := decodeArtifact(in.Artifact)
@@ -188,7 +189,7 @@ func (a *assembly) message(raw json.RawMessage) bool {
 		var in struct {
 			TaskID string `json:"taskId"`
 		}
-		return json.Unmarshal(raw, &in) == nil && (in.TaskID == "" || in.TaskID == a.base.TaskID)
+		return Unambiguous(raw) && json.Unmarshal(raw, &in) == nil && (in.TaskID == "" || in.TaskID == a.base.TaskID)
 	}
 	reply, ok := decodeMessage(raw)
 	a.base, a.note, a.done = reply, reply.Text, ok
@@ -210,7 +211,7 @@ func decodeArtifact(raw json.RawMessage) (artifact, bool) {
 		ID    string            `json:"artifactId"`
 		Parts []json.RawMessage `json:"parts"`
 	}
-	if json.Unmarshal(raw, &item.fields) != nil || item.fields == nil || json.Unmarshal(raw, &in) != nil {
+	if !Unambiguous(raw) || json.Unmarshal(raw, &item.fields) != nil || item.fields == nil || json.Unmarshal(raw, &in) != nil {
 		return item, false
 	}
 	item.id, item.raws = in.ID, in.Parts

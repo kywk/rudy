@@ -334,6 +334,18 @@ func TestCardFetchErrors(t *testing.T) {
 	}
 }
 
+// 名片欄位重複時無法確認來源的意思，不送件。
+func TestAmbiguousCard(t *testing.T) {
+	t.Parallel()
+	each(t, func(t *testing.T, b binding) {
+		for _, name := range []string{"SupportedInterfaces", "CAPABILITIES"} {
+			f := newFake(t, b)
+			f.setCard(f.editCard(func(doc map[string]any) { doc[name] = nil }))
+			discoverFails(t, f, needCard(f.source()), rudy.InvalidResponse)
+		}
+	})
+}
+
 func TestCardFetchRetryDisabled(t *testing.T) {
 	t.Parallel()
 	n, _ := cardAttempts(t, status(503), func(s *rudy.Source) { s.MaxReadRetries = new(0) }, rudy.Unavailable)

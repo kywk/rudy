@@ -261,6 +261,10 @@ func TestSendUnparseableSuccess(t *testing.T) {
 		{"task 與 message 並存", ok(`{"task":` + taskJSON(taskID, "TASK_STATE_WORKING") + `,"message":{"messageId":"m","role":"ROLE_AGENT","parts":[{"text":"x"}]}}`)},
 		{"task 缺 id", ok(`{"task":{"contextId":"c","status":{"state":"TASK_STATE_WORKING"}}}`)},
 		{"型別不符", ok(`{"task":"` + secretEcho + `"}`)},
+		{"片段欄位大小寫重複", ok(`{"message":{"role":"ROLE_AGENT","parts":[{"text":"a"}],"PARTS":[{"text":"b"}]}}`)},
+		{"任務識別碼大小寫重複", ok(`{"task":{"id":"t","ID":"u","status":{"state":"TASK_STATE_COMPLETED"}}}`)},
+		{"訊息缺少角色", ok(`{"message":{"parts":[{"text":"` + secretEcho + `"}]}}`)},
+		{"訊息來自使用者", ok(`{"message":{"role":"ROLE_USER","parts":[{"text":"` + secretEcho + `"}]}}`)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

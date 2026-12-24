@@ -44,14 +44,14 @@ func TestDecodeKeepsConfirmedTask(t *testing.T) {
 	}{
 		"原文":      {`{"task":{"id":"1",` + done + `,"artifacts":[{"parts":[{"text":"a"},{"text":"b"}]},{"parts":[{"data": {"n": 1.0} }]},{"parts":[{"text":"c"}]}]}}`, "1", rudy.StatusCompleted, "ab\nc", `{"n": 1.0}`, true},
 		"多個資料":    {`{"task":{"id":"1",` + done + `,"artifacts":[{"parts":[{"data":1},{"data":2}]}]}}`, "1", rudy.StatusCompleted, "", "", true},
-		"null 資料": {`{"message":{"parts":[{"data":null}]}}`, "", rudy.StatusCompleted, "", "null", true},
+		"null 資料": {`{"message":{"role":"ROLE_AGENT","parts":[{"data":null}]}}`, "", rudy.StatusCompleted, "", "null", true},
 		"成果型別錯誤":  {`{"task":{"id":"1",` + done + `,"artifacts":{}}}`, "1", rudy.StatusCompleted, "", "", false},
 		"片段不明":    {`{"task":{"id":"1",` + done + `,"artifacts":[{"parts":[{"text":"a"},{"new":1}]}]}}`, "1", rudy.StatusCompleted, "a", "", false},
 		"狀態型別錯誤":  {`{"task":{"id":"1","status":{"state":3}}}`, "1", rudy.StatusAccepted, "", "", false},
 		"缺少狀態":    {`{"task":{"id":"1"}}`, "1", rudy.StatusAccepted, "", "", false},
 		"缺少識別碼":   {`{"task":{` + done + `}}`, "", rudy.StatusUnknown, "", "", false},
-		"兩種內容":    {`{"task":{"id":"1",` + done + `},"message":{"parts":[{"text":"a"}]}}`, "", rudy.StatusUnknown, "", "", false},
-		"空白訊息":    {`{"message":{"parts":[]}}`, "", rudy.StatusUnknown, "", "", false},
+		"兩種內容":    {`{"task":{"id":"1",` + done + `},"message":{"role":"ROLE_AGENT","parts":[{"text":"a"}]}}`, "", rudy.StatusUnknown, "", "", false},
+		"空白訊息":    {`{"message":{"role":"ROLE_AGENT","parts":[]}}`, "", rudy.StatusUnknown, "", "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, ok := decodeReply([]byte(test.in))
@@ -80,6 +80,7 @@ func TestFaultSources(t *testing.T) {
 		"來源回覆無效":               {rudy.A2AJSONRPC, 200, rpc("-32006"), rudy.StatusUnknown, rudy.InvalidResponse, "INVALID_AGENT_RESPONSE"},
 		"未列代碼":                 {rudy.A2AJSONRPC, 200, rpc("-32050"), rudy.StatusUnknown, rudy.Unavailable, ""},
 		"結果與錯誤並存":              {rudy.A2AJSONRPC, 200, `{"jsonrpc":"2.0","result":{},"error":{"code":-32602}}`, rudy.StatusUnknown, rudy.InvalidResponse, ""},
+		"代碼重複只依狀態碼":            {rudy.A2AJSONRPC, 500, `{"jsonrpc":"2.0","error":{"code":-32603,"Code":-32602}}`, rudy.StatusUnknown, rudy.Unavailable, ""},
 		"REST 原因":              {rudy.A2AHTTPJSON, 503, rest, rudy.StatusUnknown, rudy.InvalidRequest, "TASK_NOT_FOUND"},
 	} {
 		t.Run(name, func(t *testing.T) {

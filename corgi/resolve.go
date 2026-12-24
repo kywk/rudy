@@ -7,6 +7,7 @@ import (
 
 	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
 )
 
@@ -105,7 +106,7 @@ type cardFields struct {
 // inspect 核對已驗簽名片的介面與擴充，通過時分類為零。
 func inspect(raw []byte, endpoint string, receipt bool) (Card, rudy.ErrorKind) {
 	var in cardFields
-	if json.Unmarshal(raw, &in) != nil {
+	if !a2a.Unambiguous(raw) || json.Unmarshal(raw, &in) != nil {
 		return Card{}, rudy.InvalidResponse
 	}
 	located, supported := false, false

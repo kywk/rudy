@@ -26,7 +26,7 @@ func decodeReply(payload []byte) (rudy.Result, bool) {
 		Message json.RawMessage `json:"message"`
 		Task    json.RawMessage `json:"task"`
 	}
-	if json.Unmarshal(payload, &in) != nil || absent(in.Message) == absent(in.Task) {
+	if !distinct(payload) || json.Unmarshal(payload, &in) != nil || absent(in.Message) == absent(in.Task) {
 		return NewResult(rudy.StatusUnknown), false
 	}
 	if absent(in.Task) {
@@ -35,13 +35,15 @@ func decodeReply(payload []byte) (rudy.Result, bool) {
 	return decodeTask(in.Task)
 }
 
+// decodeMessage 解析立即回覆。角色不是 Agent 的訊息可能只是送出內容的回傳，不視為成果。
 func decodeMessage(raw json.RawMessage) (rudy.Result, bool) {
 	result := NewResult(rudy.StatusUnknown)
 	var in struct {
+		Role     sdk.MessageRole            `json:"role"`
 		Parts    json.RawMessage            `json:"parts"`
 		Metadata map[string]json.RawMessage `json:"metadata"`
 	}
-	if json.Unmarshal(raw, &in) != nil || absent(in.Parts) {
+	if !Unambiguous(raw) || json.Unmarshal(raw, &in) != nil || in.Role != sdk.MessageRoleAgent || absent(in.Parts) {
 		return result, false
 	}
 	result.RawOutput = in.Parts
@@ -86,7 +88,7 @@ func NeedsAction(state string) bool {
 }
 
 // decodeTask 逐層解析。取得任務識別碼即確認受理，之後的格式問題
-// 不影響已確認的識別碼與狀態。
+// 不影響已確認的識別碼與狀態。欄位重複的部分一律不採用。
 func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	result := NewResult(rudy.StatusUnknown)
 	var in struct {
@@ -94,9 +96,10 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 		ContextID json.RawMessage `json:"contextId"`
 		Status    json.RawMessage `json:"status"`
 		Artifacts json.RawMessage `json:"artifacts"`
+		History   json.RawMessage `json:"history"`
 		Metadata  json.RawMessage `json:"metadata"`
 	}
-	if json.Unmarshal(raw, &in) != nil || in.ID == "" {
+	if !distinct(raw) || json.Unmarshal(raw, &in) != nil || in.ID == "" {
 		return result, false
 	}
 	result.TaskID, result.Status = in.ID, rudy.StatusAccepted
@@ -104,14 +107,16 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 	valid := absent(in.Metadata) || json.Unmarshal(in.Metadata, &result.Metadata) == nil
 	reserve(result.Metadata)
 	keepString(&result, "a2a.contextId", in.ContextID)
-	var status taskStatus
-	valid = json.Unmarshal(in.Status, &status) == nil && valid
-	valid = status.apply(&result) && valid
+	status, ok := decodeStatus(in.Status)
+	valid = status.apply(&result) && ok && Unambiguous(in.History) && valid
 
 	var artifacts []struct {
 		Parts []part `json:"parts"`
 	}
 	if !absent(in.Artifacts) {
+		if !Unambiguous(in.Artifacts) {
+			return result, false
+		}
 		result.RawOutput = in.Artifacts
 		if json.Unmarshal(in.Artifacts, &artifacts) != nil {
 			return result, false
@@ -154,6 +159,19 @@ type taskStatus struct {
 	State     json.RawMessage `json:"state"`
 	Timestamp json.RawMessage `json:"timestamp"`
 	Message   json.RawMessage `json:"message"`
+}
+
+// decodeStatus 解析狀態。只有狀態訊息的欄位重複時，仍保留狀態。
+func decodeStatus(raw json.RawMessage) (taskStatus, bool) {
+	var s taskStatus
+	if !distinct(raw) || json.Unmarshal(raw, &s) != nil {
+		return taskStatus{}, false
+	}
+	if !Unambiguous(s.Message) {
+		s.Message = nil
+		return s, false
+	}
+	return s, true
 }
 
 // apply 記下狀態原文並更新可辨識的狀態。無法辨識時回傳 false，不改變結果的狀態。
