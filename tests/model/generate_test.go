@@ -481,3 +481,36 @@ func TestConcurrentGenerate(t *testing.T) {
 		}
 	})
 }
+
+// 端點只支援 JSON 物件模式時不送出 Schema，仍在本機核對。兩者都宣告時送出 Schema。
+func TestOutputJSONObject(t *testing.T) {
+	t.Parallel()
+	each(t, func(t *testing.T, p protocol) {
+		for _, tc := range []struct {
+			name, text   string
+			capabilities []rudy.Capability
+			format       string
+			check        rudy.CheckResult
+			kind         rudy.ErrorKind
+		}{
+			{"符合", `{"ok":true}`, []rudy.Capability{rudy.CapabilityJSONObject}, "json_object", rudy.CheckResult{Status: rudy.Verified}, 0},
+			{"不符結構", `{"other":1}`, []rudy.Capability{rudy.CapabilityJSONObject}, "json_object", schemaMismatch, rudy.VerificationFailed},
+			{"兩者皆有", `{"ok":true}`, []rudy.Capability{rudy.CapabilityJSONObject, rudy.CapabilityJSONSchema}, "json_schema", rudy.CheckResult{Status: rudy.Verified}, 0},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				f := newFake(t, reply(200, p.reply(answer{text: tc.text})))
+				resp, got, err := generate(t, newSource(f.endpoint(), p.protocol, tc.capabilities...), f, schemaRequest())
+				sent := decode(t, got.body)
+				format, _ := sent["response_format"].(map[string]any)
+				if p.protocol == rudy.Responses {
+					text, _ := sent["text"].(map[string]any)
+					format, _ = text["format"].(map[string]any)
+				}
+				if format["type"] != tc.format || tc.format == "json_object" && len(format) != 1 {
+					t.Errorf("輸出格式 %v", format)
+				}
+				assertSchema(t, resp, err, tc.check, tc.kind)
+			})
+		}
+	})
+}

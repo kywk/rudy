@@ -43,6 +43,9 @@ const (
 	CapabilityImageInput Capability = "image_input"
 	CapabilityFileInput  Capability = "file_input"
 	CapabilityJSONSchema Capability = "json_schema"
+	// CapabilityJSONObject 用於只支援 JSON 物件模式的端點。OutputSchema 不會送出，只在本機核對，
+	// 指示中須自行說明輸出格式。同時宣告 CapabilityJSONSchema 時以後者為準。
+	CapabilityJSONObject Capability = "json_object"
 )
 
 // Source 只描述選定來源。Endpoint 為模型端點、核准的 Agent 端點或 Gateway。

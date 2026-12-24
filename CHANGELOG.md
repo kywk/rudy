@@ -9,7 +9,7 @@
 ### 新增
 
 - **統一執行**　`runner.Runner` 以同一個 `Run` 呼叫模型、外部 Agent 與 Corgi，換來源只需更換設定。提供連線檢查、探索、能力查詢與試跑。
-- **模型**　`model` 支援 Chat Completions 與 Responses 的一般請求、串流、工具呼叫格式與結構化輸出。
+- **模型**　`model` 支援 Chat Completions 與 Responses 的一般請求、串流、工具呼叫格式與結構化輸出，也支援只有 JSON 物件模式的端點。
 - **外部 Agent**　`agent` 支援 A2A 1.0 的名片核對、送件、查件、等待、取消、串流與接續。
 - **Corgi**　`corgi` 支援子專案、探索、受管任務、執行回條驗證、依訊息識別碼查回與停止查證。
 - **成果驗證**　`rudy.VerifyOutput` 依 JSON Schema 核對成果。回條與結構的驗證結果和任務狀態分開回報。

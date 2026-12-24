@@ -35,7 +35,7 @@ func (s Source) Validate() error {
 	}
 	for _, c := range s.Capabilities {
 		switch c {
-		case CapabilityStreaming, CapabilityTools, CapabilityImageInput, CapabilityFileInput, CapabilityJSONSchema:
+		case CapabilityStreaming, CapabilityTools, CapabilityImageInput, CapabilityFileInput, CapabilityJSONSchema, CapabilityJSONObject:
 		default:
 			return InvalidConfig
 		}

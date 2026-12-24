@@ -17,6 +17,7 @@ type Request struct {
 	Instruction string
 	Input       string
 	Schema      json.RawMessage
+	JSONObject  bool // 只要求 JSON 物件，不送出 Schema。
 	Attachments []rudy.Attachment
 	Tools       []Tool
 	Turns       []Turn
@@ -90,7 +91,9 @@ func chatParams(req Request) sdk.ChatCompletionNewParams {
 		}
 		p.Tools = append(p.Tools, sdk.ChatCompletionFunctionTool(f))
 	}
-	if len(req.Schema) != 0 {
+	if req.JSONObject {
+		p.ResponseFormat.OfJSONObject = &shared.ResponseFormatJSONObjectParam{}
+	} else if len(req.Schema) != 0 {
 		p.ResponseFormat.OfJSONSchema = &shared.ResponseFormatJSONSchemaParam{
 			JSONSchema: shared.ResponseFormatJSONSchemaJSONSchemaParam{Name: schemaName, Schema: req.Schema}}
 	}
@@ -115,7 +118,9 @@ func responseParams(req Request) responses.ResponseNewParams {
 		}
 		p.Tools = append(p.Tools, t)
 	}
-	if len(req.Schema) != 0 {
+	if req.JSONObject {
+		p.Text.Format.OfJSONObject = &shared.ResponseFormatJSONObjectParam{}
+	} else if len(req.Schema) != 0 {
 		p.Text.Format = responses.ResponseFormatTextConfigParamOfJSONSchema(schemaName, object(req.Schema))
 	}
 	return p

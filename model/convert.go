@@ -19,7 +19,11 @@ func (c *Client) prepare(req Request, need ...rudy.Capability) (openai.Request, 
 		return in, reject(rudy.UnsupportedCapability, "metadata is not supported")
 	}
 	if len(req.OutputSchema) != 0 {
-		need = append(need, rudy.CapabilityJSONSchema)
+		in.JSONObject = !slices.Contains(c.source.Capabilities, rudy.CapabilityJSONSchema) &&
+			slices.Contains(c.source.Capabilities, rudy.CapabilityJSONObject)
+		if !in.JSONObject {
+			need = append(need, rudy.CapabilityJSONSchema)
+		}
 	}
 	for _, a := range req.Attachments {
 		mediaType, _, err := mime.ParseMediaType(a.MediaType)

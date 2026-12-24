@@ -44,6 +44,19 @@ func TestAddressPolicy(t *testing.T) {
 	}
 }
 
+// localhost 只能連到本機，即使已核准 HTTP 或整個內網網段。
+func TestLocalhostStaysLocal(t *testing.T) {
+	for _, raw := range []string{"http://localhost", "https://LOCALHOST"} {
+		u := policy.URL(raw)
+		if _, err := pinned(u, []netip.Addr{netip.MustParseAddr("10.1.2.3")}, []string{"10.0.0.0/8", "localhost"}); !errors.Is(err, rudy.EndpointDenied) {
+			t.Error(raw, err)
+		}
+		if _, err := pinned(u, []netip.Addr{netip.IPv6Loopback(), netip.MustParseAddr("127.0.0.1")}, []string{"localhost"}); err != nil {
+			t.Error(raw, err)
+		}
+	}
+}
+
 type counter struct{ calls atomic.Int32 }
 
 func (c *counter) Resolve(context.Context, string) (string, error) {

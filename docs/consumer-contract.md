@@ -74,7 +74,7 @@ if result.Status != rudy.StatusCompleted {
 | `Receipt` | 來源提供的執行回條 |
 | `Metadata` | 其他回傳資訊 |
 
-要求結構化輸出時，Rudy 解析 JSON，並依消費端指定的 `OutputSchema` 驗證格式。解析或驗證失敗時回報錯誤，不自動發起第二次推論。沒有指定 `$schema` 時採 Draft 2020-12，不讀取外部文件，`pattern` 採 Go 正規表示式。專用介面送件時同樣驗證。例如，Rudy 可驗證 `evidenceIds` 是字串陣列，消費端仍須逐筆核對證據是否存在、使用者是否有讀權，以及這些證據能否支持結論。
+要求結構化輸出時，Rudy 解析 JSON，並依消費端指定的 `OutputSchema` 驗證格式。解析或驗證失敗時回報錯誤，不自動發起第二次推論。沒有指定 `$schema` 時採 Draft 2020-12，不讀取外部文件，`pattern` 採 Go 正規表示式。專用介面送件時同樣驗證。端點只支援 JSON 物件模式時，在來源宣告 `CapabilityJSONObject`：Rudy 要求端點回傳 JSON 物件，不送出 Schema，仍在本機驗證，輸出格式須寫在指示中。例如，Rudy 可驗證 `evidenceIds` 是字串陣列，消費端仍須逐筆核對證據是否存在、使用者是否有讀權，以及這些證據能否支持結論。
 
 ## 串流與協定
 

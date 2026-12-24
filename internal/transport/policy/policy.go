@@ -92,11 +92,11 @@ func Address(u *url.URL, ip netip.Addr, allow []string) bool {
 			return false
 		}
 	}
+	if strings.EqualFold(u.Hostname(), "localhost") && !ip.IsLoopback() {
+		return false
+	}
 	private := ip.IsPrivate() || ip.IsLoopback()
 	if !private {
-		if strings.EqualFold(u.Hostname(), "localhost") {
-			return false
-		}
 		return u.Scheme == "https" && (ip.Is4() || publicV6.Contains(ip))
 	}
 	if u.Scheme == "http" {
