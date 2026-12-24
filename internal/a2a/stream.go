@@ -168,7 +168,8 @@ func (s *Stream) read() ([]byte, error) {
 		return nil, err
 	}
 	// 有些來源在最後一筆事件後直接關閉連線，沒有送出空行。
-	if s.lines.Err() == nil && json.Valid(data) {
+	// 巢狀過深的內容也交由解析回報格式錯誤，不當成連線中斷。
+	if s.lines.Err() == nil && (json.Valid(data) || tooDeep(data)) {
 		return data, nil
 	}
 	return nil, s.ex.fail(rudy.Unavailable, "")

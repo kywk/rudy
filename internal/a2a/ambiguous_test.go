@@ -3,6 +3,7 @@ package a2a
 import (
 	"encoding/json"
 	"net/http"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -192,6 +193,40 @@ func TestDeepReplyStaysLinear(t *testing.T) {
 	}
 	if spent := time.Since(start); spent > 2*time.Second {
 		t.Fatalf("耗時 %v", spent)
+	}
+}
+
+// 深度限制涵蓋業務資料，且在配置更深的層級前就停止。剛好等於上限仍可解析。
+func TestDeepReplyStopsEarly(t *testing.T) {
+	nest := func(n int) string { return strings.Repeat("[", n) + strings.Repeat("]", n) }
+	artifacts := func(n int) string {
+		return `{"task":{"id":"t","status":{` + completed + `},"artifacts":[{"parts":[{"data":` + nest(n) + `}]}]}}`
+	}
+	// data 之外另有六層。
+	if got, ok := decodeReply([]byte(artifacts(maxDepth - 6))); !ok || len(got.Data) != 2*(maxDepth-6) {
+		t.Fatalf("等於上限：%v %d", ok, len(got.Data))
+	}
+	for name, in := range map[string]string{
+		"多一層":      artifacts(maxDepth - 5),
+		"未結束":      strings.Repeat("[", 10<<20),
+		"物件":       strings.Repeat(`{"a":`, 2<<20),
+		"data":     artifacts(5 << 20),
+		"metadata": `{"task":{"id":"t","metadata":{"k":` + nest(5<<20) + `}}}`,
+	} {
+		raw := []byte(in)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		got, ok := decodeReply(raw)
+		runtime.ReadMemStats(&after)
+		if ok || got.Status != rudy.StatusUnknown || got.TaskID != "" {
+			t.Errorf("%s：%v %s %q", name, ok, got.Status, got.TaskID)
+		}
+		if used := after.TotalAlloc - before.TotalAlloc; used > 4<<20 {
+			t.Errorf("%s：%d 位元組配置了 %d 位元組", name, len(raw), used)
+		}
+	}
+	if Unambiguous([]byte(nest(maxDepth+1))) || !Unambiguous([]byte(nest(maxDepth))) || !tooDeep([]byte(nest(maxDepth+1))) || tooDeep([]byte(nest(maxDepth))) {
+		t.Error("上限判斷不符")
 	}
 }
 
