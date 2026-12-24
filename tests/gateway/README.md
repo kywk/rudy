@@ -56,7 +56,7 @@ bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑>
 
 ## 不符與觀察
 
-- **Corgi：`targets` 的 `*` 不生效。** `contracts/openapi-v1.json` 的 `WorkspaceGrant.targets` 寫明「單一 `*` 代表全部」。實際以 `["*"]` 授權的金鑰，目錄為空、`Resolve` 得到 404。`internal/controlplane/services.go` 的 `restrictTargets` 把 `*` 當字面別名。空清單才代表全部。`TestWildcardTargets` 保留失敗。
+- **Corgi：`targets` 的 `*` 不生效。** `contracts/openapi-v1.json` 的 `WorkspaceGrant.targets` 寫明「單一 `*` 代表全部」。實際以 `["*"]` 授權的金鑰，目錄為空、`Resolve` 得到 404。`internal/controlplane/services.go` 的 `restrictTargets` 把 `*` 當字面別名。空清單才代表全部。已於 Corgi `df0f1632` 修正，以該版執行時 23 項全部通過。
 - **無效金鑰回 403。** 目錄端點回 403，Rudy 分類為 `PermissionDenied`，與未授權專案相同。資料面查件回 401，分類為 `AuthenticationFailed`。消費端無法在送件前區分金鑰無效與沒有權限。
 - **下架的別名沒有代碼。** 覆核 `disable` 後回 404，Rudy 回 `InvalidRequest`、`SourceCode` 為空，與不存在的別名相同。`agent_paused` 只出現在停用 Agent 等仍列於目錄的情況。
 - **停用 Agent 期間節點憑證也失效**，執行中的工作要重新啟用後才能交付。

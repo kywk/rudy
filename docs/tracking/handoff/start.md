@@ -10,8 +10,7 @@
 
 ## 待使用者決定
 
-1. Corgi 金鑰 `targets` 的 `*` 修正在 Corgi 獨立分支進行，是否合回與推送。見 [RU-20 結果](../p6.md#ru-20-結果)。
-2. Bloodhound 何時部署。
+Bloodhound 何時部署。
 
 ## 接手基準
 
@@ -19,7 +18,7 @@
 - 依[專案規範](../../../AGENTS.md)讀[產品規格](../../requirements/spec.md)、[架構](../../architecture/overview.md)與[任務卡](../tasks.md)。沿用 [Q1～Q48](../../requirements/decisions.md)，Q36 的最低版本為 Go 1.26.0。
 - 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。目前的[候選版](../p5-candidate.md#候選清單)為 `50e0443`。需要修改候選程式時，更新候選清單並重驗受影響案例。
 - Bloodhound 本機 `main`（`72dfffb`）已改用 Rudy，已推送、未部署。真實 Gateway 的驗收以 [tests/gateway](../../../tests/gateway/README.md) 重現。
-- Corgi SDK 使用[正式模組路徑](../corgi-rc1.md#正式模組路徑) `github.com/kywk/corgi/sdks/go` v0.1.0，可直接下載，不必映射來源。Corgi 本機工作樹仍在 `b85909cf`，未代為更新。
+- Corgi SDK 使用[正式模組路徑](../corgi-rc1.md#正式模組路徑) `github.com/kywk/corgi/sdks/go` v0.1.0，可直接下載，不必映射來源。Corgi `main` 為 `df0f1632`，SDK 內容與 v0.1.0 相同。
 - `go mod download all` 會在 `go.sum` 寫入多餘校驗值，之後要執行 `go mod tidy`。
 - 不要同時重複執行多份 `tests/corgi`，否則會[耗盡臨時埠](../p4-tasks.md#結果)而出現連線失敗。
 - [P2](../p2.md#未驗與限制)、[P3](../p3.md#未驗與限制)、[RU-14](../p4.md#未驗與限制)、[RU-15](../p4-tasks.md#未驗與限制)、[RU-16](../p5-run.md#未驗與限制) 與 [P5](../p5.md#未驗與限制) 的未驗項目不阻擋上述工作。真實模型與真實 Agent 屬選驗，須另行授權。
