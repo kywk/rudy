@@ -379,6 +379,12 @@ func TestRecovery(t *testing.T) {
 	problem(t, err, 0)
 	_, err = c.client.GetTaskByMessageID(c.ctx, c.agent, messageID)
 	problem(t, err, 404)
+	if task, err := c.client.RecoverTask(c.ctx, c.agent, messageID); err != nil || task["id"] != id {
+		t.Errorf("暫停中查回 = %v %v", task, err)
+	}
+	if missing, err := c.client.RecoverTask(c.ctx, c.agent, "never-sent"); err != nil || missing != nil {
+		t.Errorf("暫停中查無 = %v %v", missing, err)
+	}
 	if got := state(c.get(id)); got != working {
 		t.Errorf("暫停中查件 = %s", got)
 	}
@@ -480,16 +486,19 @@ func TestSubprojects(t *testing.T) {
 	}
 }
 
-// 現行 Gateway 不把用量交給消費端，模擬服務同樣不附。
-func TestNoUsage(t *testing.T) {
+func TestUsage(t *testing.T) {
 	c := start(t)
+	input := int64(0)
+	c.reply(rudytest.CorgiReply{Usage: &rudytest.CorgiUsage{InputTokens: &input, EstimatedCost: "0.0125", Currency: "USD"}})
 	sent := c.send("m1", false)
-	if metadata(sent, usageURI) != nil || metadata(c.get(sent["id"].(string)), usageURI) != nil {
-		t.Errorf("不應附用量：%v", sent)
+	for name, task := range map[string]corgi.Object{"送件": sent, "查件": c.get(sent["id"].(string))} {
+		used := corgi.ReportedUsage(task)
+		if used == nil || used.InputTokens == nil || *used.InputTokens != 0 || used.OutputTokens != nil || used.EstimatedCost != "0.0125" || used.Currency != "USD" || used.AttemptID == "" {
+			t.Errorf("%s用量 = %+v", name, used)
+		}
 	}
-	found, err := c.client.GetTaskByMessageID(c.ctx, c.agent, "m1")
-	if err != nil || metadata(found, usageURI) != nil {
-		t.Errorf("查回 = %v %v", found, err)
+	if none := c.send("m2", false); corgi.ReportedUsage(none) != nil {
+		t.Errorf("沒有回報時不應附用量：%v", none)
 	}
 }
 

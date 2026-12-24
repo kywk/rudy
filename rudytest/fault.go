@@ -96,6 +96,7 @@ type exchange struct {
 	alias   string
 	project string
 	receipt bool // 已協商執行回條。
+	usage   bool // 已協商任務用量。
 }
 
 func (x *exchange) reply(status int, contentType string, body []byte) {

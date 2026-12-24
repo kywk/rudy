@@ -19,6 +19,7 @@ const (
 	receiptURI       = "https://corgi.internal/ext/receipt/v1"
 	recoveryURI      = "https://corgi.internal/ext/recovery/v1"
 	stopURI          = "https://corgi.internal/ext/stop/v1"
+	usageURI         = "https://corgi.internal/ext/usage/v1"
 	extensionsHeader = "A2A-Extensions"
 	messageIDHeader  = "Corgi-Message-Id"
 	agentID          = "agent-1"
@@ -28,7 +29,7 @@ const (
 type managed struct {
 	project, messageID, input string
 	attempt                   string
-	receipt                   object
+	receipt, usage            object
 	canceledAt                int64
 	stoppedAt, releasedAt     int64
 }
@@ -54,8 +55,17 @@ func (m *managed) confirmStop(released bool) {
 func (t *task) metadata(x *exchange) object {
 	switch {
 	case t.managed == nil:
-	case t.state == sdk.TaskStateCompleted && x.receipt && t.managed.receipt != nil:
-		return object{receiptURI: t.managed.receipt}
+	case t.state == sdk.TaskStateCompleted:
+		out := object{}
+		if x.receipt && t.managed.receipt != nil {
+			out[receiptURI] = t.managed.receipt
+		}
+		if x.usage && t.managed.usage != nil {
+			out[usageURI] = t.managed.usage
+		}
+		if len(out) != 0 {
+			return out
+		}
 	case t.state == sdk.TaskStateCanceled && t.canceledAt != 0 && x.op != Cancel:
 		stop := object{"taskId": t.id, "attemptId": t.attempt, "agentId": agentID, "canceledAtMs": t.canceledAt}
 		if t.stoppedAt != 0 {
@@ -92,6 +102,24 @@ func (c *Corgi) signReceipt(t *task, state ReceiptState) object {
 	return receipt
 }
 
+func (u *CorgiUsage) record(attempt string) object {
+	if u == nil {
+		return nil
+	}
+	out := object{"attemptId": attempt}
+	for name, value := range map[string]string{"modelProfile": u.ModelProfile, "estimatedCost": u.EstimatedCost, "currency": u.Currency} {
+		if value != "" {
+			out[name] = value
+		}
+	}
+	for name, value := range map[string]*int64{"inputTokens": u.InputTokens, "outputTokens": u.OutputTokens} {
+		if value != nil {
+			out[name] = *value
+		}
+	}
+	return out
+}
+
 // negotiate 處理擴充標頭，查回的格式不符時回傳 false。
 func (x *exchange) negotiate() (messageID string, ok bool) {
 	recovery := 0
@@ -101,6 +129,8 @@ func (x *exchange) negotiate() (messageID string, ok bool) {
 			recovery++
 		case receiptURI:
 			x.receipt = true
+		case usageURI:
+			x.usage = true
 		}
 	}
 	ids := x.Header.Values(messageIDHeader)
@@ -116,6 +146,9 @@ func (x *exchange) negotiate() (messageID string, ok bool) {
 	}
 	if x.receipt {
 		x.w.Header().Add(extensionsHeader, receiptURI)
+	}
+	if x.usage {
+		x.w.Header().Add(extensionsHeader, usageURI)
 	}
 	return messageID, true
 }
@@ -164,7 +197,7 @@ func (c *Corgi) describe(project string) sdk.AgentCard {
 	modes := []string{"application/json", "text/plain", "application/octet-stream"}
 	return sdk.AgentCard{Name: alias, Version: "1", Description: alias,
 		SupportedInterfaces: []*sdk.AgentInterface{sdk.NewAgentInterface(c.agentURL(project)+"/http/v1", sdk.TransportProtocolHTTPJSON)},
-		Capabilities: sdk.AgentCapabilities{Streaming: true, Extensions: []sdk.AgentExtension{{URI: receiptURI},
+		Capabilities: sdk.AgentCapabilities{Streaming: true, Extensions: []sdk.AgentExtension{{URI: receiptURI}, {URI: usageURI},
 			{URI: recoveryURI, Params: object{"lookupByMessageId": true, "retention": "taskLifetime"}}}},
 		DefaultInputModes: modes, DefaultOutputModes: modes,
 		Skills:               []sdk.AgentSkill{{ID: alias, Name: alias, Description: alias, Tags: []string{alias}}},
@@ -258,6 +291,7 @@ func (c *Corgi) create(project string, m *sdk.Message, input string) *task {
 		t.context = "context-" + id
 	}
 	t.managed.receipt = c.signReceipt(t, reply.Receipt)
+	t.managed.usage = reply.Usage.record(t.attempt)
 	c.tasks = append(c.tasks, t)
 	return t
 }

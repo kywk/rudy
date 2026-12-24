@@ -37,6 +37,14 @@ type Corgi struct {
 type CorgiReply struct {
 	TaskReply
 	Receipt ReceiptState
+	Usage   *CorgiUsage // 任務完成時由 usage/v1 交付，nil 表示 Agent 沒有回報。
+}
+
+// CorgiUsage 是 Agent 回報的用量。空字串與 nil 的欄位不送出。
+type CorgiUsage struct {
+	ModelProfile              string
+	InputTokens, OutputTokens *int64
+	EstimatedCost, Currency   string
 }
 
 // Subproject 是模擬服務保存的子專案。
@@ -71,7 +79,7 @@ func (c *Corgi) SetCard(state CardState) {
 }
 
 // Pause 暫停發布別名。新送件被拒，名片回 404，已有任務仍可查詢與取消。
-// 官方 SDK 依訊息識別碼查回前會先取名片，因此暫停期間無法使用。
+// 依訊息識別碼查回仍可使用，但官方 SDK 須呼叫不取名片的 RecoverTask。
 func (c *Corgi) Pause() { c.setPaused(true) }
 
 // Resume 恢復發布別名。
