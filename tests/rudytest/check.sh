@@ -32,15 +32,15 @@ echo "$version Corgi=$rev sdks/go=$tree"
 here=$(cd "$(dirname "$0")" && pwd -P)
 rudy=$(cd "$here/../.." && pwd -P)
 
-# 封裝邊界：正式套件不引用 rudytest，SDK 不成為 Rudy 的相依。
+# 封裝邊界：正式套件不引用 rudytest，rudytest 不引用 SDK。
 deps=$(cd "$rudy" && "$sdk_go" list -mod=readonly -deps . ./model ./agent)
 if grep -qx 'github.com/kywk/rudy/rudytest' <<<"$deps"; then
     echo "model、agent 或根套件引用了 rudytest" >&2
     exit 1
 fi
 deps=$(cd "$rudy" && "$sdk_go" list -mod=readonly -deps ./rudytest)
-if grep -q 'github.com/whippet/' <<<"$deps" || grep -q 'github.com/whippet/' "$rudy/go.mod"; then
-    echo "Corgi SDK 不得成為 Rudy 的相依" >&2
+if grep -q 'github.com/whippet/' <<<"$deps"; then
+    echo "rudytest 不得引用 Corgi SDK" >&2
     exit 1
 fi
 
