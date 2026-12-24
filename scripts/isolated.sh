@@ -16,7 +16,7 @@ prepare_dir() {
         echo "隔離路徑不可為符號連結：$1" >&2
         exit 1
     fi
-    [[ -d $1 ]] || mkdir "$1"
+    mkdir -p "$1" # 同一批號可同時執行多個命令。
 }
 base="$workspace"
 for part in tests rudy "$1" "$2"; do
