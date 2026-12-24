@@ -1,5 +1,5 @@
-// Package corgi 透過 Corgi 官方 Go SDK 處理受管 Agent 的專案、子專案與探索。
-// 何時建立子專案、選用哪個發布別名與是否派工由消費端決定。
+// Package corgi 透過 Corgi 官方 Go SDK 處理受管 Agent 的專案、探索與任務。
+// 何時建立子專案、選用哪個發布別名、是否派工與任務保存由消費端決定。
 package corgi
 
 import (

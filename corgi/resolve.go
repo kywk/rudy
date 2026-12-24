@@ -3,9 +3,7 @@ package corgi
 import (
 	"context"
 	"encoding/json"
-	"net/url"
 	"slices"
-	"strings"
 
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/retry"
@@ -41,7 +39,7 @@ func (c *Client) resolve(ctx context.Context) (Resolved, error) {
 	default:
 		return Resolved{}, failure(rudy.Unavailable, CodeAgentStatusUnknown)
 	}
-	base := strings.TrimRight(c.source.Endpoint, "/") + "/v1/projects/" + url.PathEscape(project) + "/agents/" + url.PathEscape(agent.Alias)
+	base := agentBase(c.source.Endpoint, project, agent.Alias)
 	if found.CardURL != base+cardPath {
 		return Resolved{}, failure(rudy.EndpointDenied, "")
 	}
@@ -49,7 +47,7 @@ func (c *Client) resolve(ctx context.Context) (Resolved, error) {
 	if err != nil {
 		return Resolved{}, err
 	}
-	endpoint := base + "/http/v1"
+	endpoint := base + interfacePath
 	receipt := c.source.ReceiptPolicy == "" || c.source.ReceiptPolicy == rudy.ReceiptRequired
 	card, kind := inspect(raw, endpoint, receipt)
 	if kind != 0 {
@@ -131,7 +129,7 @@ func inspect(raw []byte, endpoint string, receipt bool) (Card, rudy.ErrorKind) {
 		case recoveryURI:
 			params, _ := e.Params.(map[string]any)
 			card.Recovery = card.Recovery || params["lookupByMessageId"] == true && params["retention"] == "taskLifetime"
-		case sdk.ResourcesURI:
+		case sdk.ResourcesURI, sdk.UsageURI:
 		default:
 			if e.Required {
 				return Card{}, rudy.UnsupportedCapability
