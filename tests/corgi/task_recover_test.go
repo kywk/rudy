@@ -52,6 +52,23 @@ func TestRecover(t *testing.T) {
 	}
 }
 
+// 查回只採用識別碼，其他欄位重複時仍以查件取得結果。
+func TestRecoverIgnoresOtherFields(t *testing.T) {
+	t.Parallel()
+	g := newRig(t, dataReply(output))
+	record := g.lost("x")
+	g.set(rudytest.Lookup, func(c *call) {
+		c.w.Header().Set("A2A-Extensions", recoveryURI)
+		c.w.Header().Set("Corgi-Lookup", "found")
+		c.send(200, "application/a2a+json", `{"tasks":[{"id":"task-1","status":{"state":"TASK_STATE_WORKING","State":"TASK_STATE_FAILED"},"history":[{"parts":[],"PARTS":[]}]}]}`)
+	})
+	res, err := g.client().Recover(t.Context(), record)
+	if err != nil || res.TaskID != "task-1" {
+		t.Fatalf("%+v, %v", res, err)
+	}
+	wantStatus(t, res, rudy.StatusCompleted)
+}
+
 func TestRecoverNotFound(t *testing.T) {
 	t.Parallel()
 	g := newRig(t)
@@ -94,6 +111,7 @@ func TestRecoverLookupFails(t *testing.T) {
 		{"缺少清單", echo("unknown", `{}`, true), rudy.InvalidResponse},
 		{"多個任務", echo("found", `{"tasks":[{"id":"a"},{"id":"b"}]}`, true), rudy.InvalidResponse},
 		{"識別碼重複", echo("found", `{"tasks":[{"id":"task-2","id":"task-1"}]}`, true), rudy.InvalidResponse},
+		{"外層清單重複", echo("found", `{"Tasks":[{"id":"task-2"}],"tasks":[{"id":"task-1"}]}`, true), rudy.InvalidResponse},
 		{"缺少識別碼", echo("found", `{"tasks":[{}]}`, true), rudy.InvalidResponse},
 		{"權限撤銷", func(c *call) { c.send(403, "application/problem+json", `{}`) }, rudy.PermissionDenied},
 		{"服務不可用", func(c *call) { c.send(503, "application/problem+json", `{}`) }, rudy.Unavailable},

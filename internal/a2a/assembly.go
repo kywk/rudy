@@ -51,7 +51,7 @@ func (a *assembly) Result() rudy.Result {
 func (a *assembly) apply(raw []byte) (rudy.Event, bool) {
 	event := rudy.Event{Kind: rudy.EventProtocol, Raw: raw}
 	var fields map[string]json.RawMessage
-	if !distinct(raw) || json.Unmarshal(raw, &fields) != nil || fields == nil {
+	if !Distinct(raw) || json.Unmarshal(raw, &fields) != nil || fields == nil {
 		return event, false
 	}
 	maps.DeleteFunc(fields, func(_ string, value json.RawMessage) bool { return absent(value) })
@@ -134,7 +134,7 @@ func (a *assembly) status(raw json.RawMessage) bool {
 		ContextID json.RawMessage `json:"contextId"`
 		Status    json.RawMessage `json:"status"`
 	}
-	if !distinct(raw) || json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
+	if !Distinct(raw) || json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
 		return false
 	}
 	status, valid := decodeStatus(in.Status)
@@ -162,7 +162,7 @@ func (a *assembly) artifact(raw json.RawMessage) (string, bool) {
 		Append   bool            `json:"append"`
 		Artifact json.RawMessage `json:"artifact"`
 	}
-	if !distinct(raw) || json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
+	if !Distinct(raw) || json.Unmarshal(raw, &in) != nil || !a.claim(in.TaskID) {
 		return "", false
 	}
 	item, ok := decodeArtifact(in.Artifact)

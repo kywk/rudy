@@ -1,7 +1,6 @@
 package a2a
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 	"unicode"
@@ -13,7 +12,7 @@ var nested = map[string]bool{}
 
 func init() {
 	for _, name := range []string{
-		"task", "tasks", "message", "statusUpdate", "artifactUpdate", // 送件回覆與事件。
+		"task", "message", "statusUpdate", "artifactUpdate", // 送件回覆與事件。
 		"status", "history", "artifacts", "artifact", "parts",
 		"error", "details",
 		"supportedInterfaces", "capabilities", "extensions", "skills", "signatures", // 名片。
@@ -27,36 +26,69 @@ func init() {
 // 格式錯誤不在此回報，由之後的解析處理。
 func Unambiguous(raw []byte) bool { return unique(raw, true) }
 
-// distinct 只檢查最外層，供逐層解析保留其他已確認的部分。
-func distinct(raw []byte) bool { return unique(raw, false) }
+// Distinct 只檢查最外層，供逐層解析保留其他已確認的部分。
+func Distinct(raw []byte) bool { return unique(raw, false) }
 
+// layer 是掃描中尚未結束的物件或陣列。
+type layer struct {
+	object, check bool
+	key           bool // 下一個字串是欄位名稱。
+	nested        bool // 目前欄位的內容仍為協定物件。
+	seen          map[string]bool
+}
+
+// unique 只掃描一次原文，耗時不隨巢狀深度增加。
 func unique(raw []byte, deep bool) bool {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	first, err := dec.Token()
-	open, composite := first.(json.Delim)
-	if err != nil || !composite {
-		return true
-	}
-	seen := make(map[string]bool)
-	for dec.More() {
-		var name string
-		if open == '{' {
-			key, err := dec.Token()
-			if err != nil {
+	var stack []layer
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if c == '{' || c == '[' {
+			check := true
+			if n := len(stack); n > 0 {
+				up := &stack[n-1]
+				check = deep && up.check && (!up.object || up.nested)
+			}
+			stack = append(stack, layer{object: c == '{', key: c == '{', check: check})
+			continue
+		}
+		if len(stack) == 0 {
+			continue
+		}
+		top := &stack[len(stack)-1]
+		switch c {
+		case '}', ']':
+			stack = stack[:len(stack)-1]
+		case ',':
+			top.key = top.object
+		case '"':
+			start := i
+			for i++; i < len(raw) && raw[i] != '"'; i++ {
+				if raw[i] == '\\' {
+					i++
+				}
+			}
+			if i >= len(raw) {
 				return true
 			}
-			name = fold(key.(string))
-			if seen[name] {
+			if !top.key {
+				continue
+			}
+			top.key = false
+			if !top.check {
+				continue
+			}
+			name := string(raw[start+1 : i])
+			if strings.Contains(name, `\`) && json.Unmarshal(raw[start:i+1], &name) != nil {
+				return true
+			}
+			name = fold(name)
+			if top.seen[name] {
 				return false
 			}
-			seen[name] = true
-		}
-		var value json.RawMessage
-		if dec.Decode(&value) != nil {
-			return true
-		}
-		if deep && (open == '[' || nested[name]) && !unique(value, true) {
-			return false
+			if top.seen == nil {
+				top.seen = make(map[string]bool)
+			}
+			top.seen[name], top.nested = true, nested[name]
 		}
 	}
 	return true

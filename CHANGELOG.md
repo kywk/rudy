@@ -10,6 +10,7 @@
 
 - A2A 協定欄位重複或只有大小寫不同時（例如 `parts` 與 `PARTS`），回報 `InvalidResponse`，不再採用最後一個。適用外部 Agent 與 Corgi 的送件回覆、任務、串流事件、錯誤物件與名片。
 - 立即回覆的訊息角色必須是 `ROLE_AGENT`，缺少角色或 `ROLE_USER` 為 `InvalidResponse`。先前會視為完成的成果。
+- 串流的 `statusUpdate` 狀態格式錯誤但帶有任務識別碼時，保留該任務並呼叫 `OnTask`，再回報 `InvalidResponse`，與其他事件一致。先前會遺失任務識別碼。
 
 送件後無法確認任務識別碼時，狀態為 `unknown` 並含 `UnknownOutcome`，不自動重送。識別碼明確時仍保留任務紀錄，可用 `Get` 查回。
 

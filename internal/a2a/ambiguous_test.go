@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kywk/rudy"
 )
@@ -161,7 +162,42 @@ func TestFoldMatchesDecoder(t *testing.T) {
 			t.Errorf("%s：%v %v", name, in.TaskID != nil, err)
 		}
 	}
+	// 跳脫的引號與字串中的括號不影響層級。
+	for raw, want := range map[string]bool{
+		`{"a\\":"}{\"","b":"]","A":1}`:             true,
+		`{"a\\":"\\","A\\":"{"}`:                   false,
+		`{"parts":[{"text":"},{"},{"text":"\\"}]}`: true,
+		`{"data":{"parts":[{"a":1,"A":2}]}}`:       true,
+		`{"parts":[[{"text":"","TEXT":""}]]}`:      false,
+		`{"a":1`:                                   true,
+		`}]"`:                                      true,
+	} {
+		if Unambiguous([]byte(raw)) != want {
+			t.Errorf("%s 應為 %v", raw, want)
+		}
+	}
 	if deep := strings.Repeat("[", 100) + strings.Repeat("]", 100); !Unambiguous([]byte(deep)) || !Unambiguous(nil) {
 		t.Error("沒有重複欄位卻被拒絕")
+	}
+}
+
+// 深層巢狀的回覆只增加線性成本，不可拖過呼叫端的期限。
+func TestDeepReplyStaysLinear(t *testing.T) {
+	const depth = 9000
+	raw := []byte(`{"task":{"id":"t","status":{` + completed + `},"history":` + strings.Repeat("[", depth) + `"` + strings.Repeat("x", 1<<20) + `"` + strings.Repeat("]", depth) + `}}`)
+	start := time.Now()
+	if got, ok := decodeReply(raw); !ok || got.Status != rudy.StatusCompleted {
+		t.Fatalf("%v %+v", ok, got)
+	}
+	if spent := time.Since(start); spent > 2*time.Second {
+		t.Fatalf("耗時 %v", spent)
+	}
+}
+
+func BenchmarkDecodeReply(b *testing.B) {
+	raw := []byte(`{"task":{"id":"t","status":{` + completed + `},"artifacts":[` + strings.Repeat(`{"artifactId":"a","parts":[{"text":"abcdefgh"}]},`, 20000) + `{"parts":[{"data":{}}]}]}}`)
+	b.SetBytes(int64(len(raw)))
+	for b.Loop() {
+		decodeReply(raw)
 	}
 }

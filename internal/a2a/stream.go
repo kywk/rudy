@@ -90,7 +90,7 @@ func (ex *exchange) restFault(body []byte) (rudy.Status, error) {
 	if json.Unmarshal(body, &in) != nil || absent(in.Error) {
 		return rudy.StatusUnknown, nil
 	}
-	if !distinct(body) || !Unambiguous(in.Error) {
+	if !Distinct(body) || !Unambiguous(in.Error) {
 		return rudy.StatusUnknown, ex.fail(rudy.InvalidResponse, "")
 	}
 	return ex.fault(restReason(body))

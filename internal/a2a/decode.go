@@ -26,7 +26,7 @@ func decodeReply(payload []byte) (rudy.Result, bool) {
 		Message json.RawMessage `json:"message"`
 		Task    json.RawMessage `json:"task"`
 	}
-	if !distinct(payload) || json.Unmarshal(payload, &in) != nil || absent(in.Message) == absent(in.Task) {
+	if !Distinct(payload) || json.Unmarshal(payload, &in) != nil || absent(in.Message) == absent(in.Task) {
 		return NewResult(rudy.StatusUnknown), false
 	}
 	if absent(in.Task) {
@@ -99,7 +99,7 @@ func decodeTask(raw json.RawMessage) (rudy.Result, bool) {
 		History   json.RawMessage `json:"history"`
 		Metadata  json.RawMessage `json:"metadata"`
 	}
-	if !distinct(raw) || json.Unmarshal(raw, &in) != nil || in.ID == "" {
+	if !Distinct(raw) || json.Unmarshal(raw, &in) != nil || in.ID == "" {
 		return result, false
 	}
 	result.TaskID, result.Status = in.ID, rudy.StatusAccepted
@@ -164,7 +164,7 @@ type taskStatus struct {
 // decodeStatus 解析狀態。只有狀態訊息的欄位重複時，仍保留狀態。
 func decodeStatus(raw json.RawMessage) (taskStatus, bool) {
 	var s taskStatus
-	if !distinct(raw) || json.Unmarshal(raw, &s) != nil {
+	if !Distinct(raw) || json.Unmarshal(raw, &s) != nil {
 		return taskStatus{}, false
 	}
 	if !Unambiguous(s.Message) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -240,7 +241,11 @@ func (c *Client) lookup(ctx context.Context, record rudy.TaskRecord) (string, er
 	if err != nil {
 		return "", err
 	}
-	if !a2a.Unambiguous(ex.body) {
+	// 只採用識別碼，其他欄位由之後的查件核對。
+	var page struct {
+		Tasks []json.RawMessage `json:"tasks"`
+	}
+	if !a2a.Distinct(ex.body) || json.Unmarshal(ex.body, &page) != nil || slices.ContainsFunc(page.Tasks, func(raw json.RawMessage) bool { return !a2a.Distinct(raw) }) {
 		return "", ex.fail(rudy.InvalidResponse)
 	}
 	id, _ := task["id"].(string)
