@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"net/http/httptrace"
 	"strings"
 	"time"
 
 	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
 	"github.com/kywk/rudy/internal/transport/policy"
 	sdk "github.com/whippet/corgi/sdks/go"
@@ -57,11 +59,21 @@ type exchange struct {
 	header http.Header
 	body   []byte
 	err    error // 傳輸或讀取本文的錯誤，status 非零時表示本文不完整。
+
+	task      bool // 任務操作，錯誤本文可能採 A2A 格式。
+	streaming bool
+	events    *eventBody // 已開啟的事件串流，由 SDK 讀取。
 }
 
 type exchangeKey struct{}
 
-// recorder 先讀完本文再交給 SDK，才能區分本文中斷與格式錯誤。
+// observe 讓傳輸層將下一次請求記入 ex。
+func (ex *exchange) observe(ctx context.Context) context.Context {
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { ex.sent = true }})
+	return context.WithValue(ctx, exchangeKey{}, ex)
+}
+
+// recorder 先讀完本文再交給 SDK，才能區分本文中斷與格式錯誤。事件串流不緩存。
 type recorder struct{ base http.RoundTripper }
 
 func record(client *http.Client) *http.Client {
@@ -81,6 +93,11 @@ func (r recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	ex.status, ex.header = resp.StatusCode, resp.Header
+	if mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); ex.streaming && ex.status/100 == 2 && mediaType == "text/event-stream" {
+		ex.events = &eventBody{ReadCloser: resp.Body}
+		resp.Body = ex.events
+		return resp, nil
+	}
 	ex.body, ex.err = io.ReadAll(resp.Body)
 	resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(ex.body))
@@ -92,11 +109,9 @@ func (r recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 func (c *Client) call(ctx context.Context, op retry.Operation, send func(context.Context) error) (*exchange, error) {
 	var last *exchange
 	err := c.policy.Do(ctx, op, func(ctx context.Context) error {
-		ex := new(exchange)
+		ex := &exchange{task: op == retry.Send || op == retry.Query || op == retry.CancelTask}
 		last = ex
-		traced := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { ex.sent = true }})
-		err := send(context.WithValue(traced, exchangeKey{}, ex))
-		return ex.outcome(ctx, err)
+		return ex.outcome(ctx, send(ex.observe(ctx)))
 	})
 	return last, err
 }
@@ -114,6 +129,8 @@ func (ex *exchange) outcome(ctx context.Context, cause error) error {
 	case ex.status == http.StatusNotModified && cause == nil:
 		// SDK 只在請求帶有條件時接受 304。
 		return nil
+	case ex.task && ex.status/100 == 3:
+		return ex.fail(rudy.EndpointDenied)
 	case ex.status/100 != 2:
 		return ex.httpError()
 	case ex.err != nil:
@@ -134,9 +151,25 @@ func (ex *exchange) rejected() bool {
 	return ex.status/100 == 4 && ex.status != http.StatusRequestTimeout || ex.status == http.StatusNotImplemented
 }
 
+// delivery 說明未取得可用回覆的請求是否已送達。
+func (ex *exchange) delivery() rudy.Status {
+	switch {
+	case ex == nil || ex.status == 0 && !ex.sent:
+		return rudy.StatusNotSent
+	case ex.rejected():
+		return rudy.StatusRejected
+	}
+	return rudy.StatusUnknown
+}
+
 const problemPrefix = "https://corgi.internal/errors/"
 
 func (ex *exchange) httpError() *rudy.Error {
+	if ex.task {
+		if err := a2a.HTTPError(ex.status, ex.header, ex.body); err != nil {
+			return err
+		}
+	}
 	var problem struct {
 		Type string `json:"type"`
 	}
