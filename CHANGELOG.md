@@ -2,9 +2,9 @@
 
 版本依[語意化版本](docs/release.md#版本與交付)編號。`v0.x` 可能調整公開介面，每版列出升級步驟。
 
-## v0.1.0（尚未發布）
+## v0.1.0（2026-12-24）
 
-第一個供消費端整合的版本。目前為[整合候選版](docs/tracking/p5-candidate.md)，真實 Corgi Gateway 與 Bloodhound 驗收通過後才發布。
+第一個供消費端整合的版本，以 Apache License 2.0 授權。已用真實 Corgi Gateway 與第一個消費端 Bloodhound 驗收，範圍與限制見[首案導入紀錄](docs/tracking/p6.md)。
 
 ### 新增
 
@@ -25,7 +25,7 @@
 | 模型協定 | OpenAI 相容的 Chat Completions、Responses |
 | Agent 協定 | A2A 1.0，HTTP+JSON 與 JSON-RPC |
 | Corgi Go SDK | `github.com/kywk/corgi/sdks/go` v0.1.0 |
-| Corgi Gateway | 須提供 v1 契約、`receipt/v1`、`usage/v1` 與暫停時查回，對應 Corgi `main` 的 `1f1e4f76` |
+| Corgi Gateway | 須提供 v1 契約、`receipt/v1`、`usage/v1` 與暫停時查回，對應 Corgi `main` 的 `1f1e4f76` 以上。金鑰授權目標使用 `*` 時須為 `df0f1632` 以上 |
 
 其餘直接相依見 [go.mod](go.mod)。
 

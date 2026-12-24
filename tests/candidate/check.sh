@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # 以指定提交產生正式模組，由沒有相鄰原始碼的外部消費端下載、執行範例並離線建置。
-# bash scripts/isolated.sh RU-19 <批號> bash tests/candidate/check.sh <完整提交> <模組代理>
+# bash scripts/isolated.sh RU-19 <批號> bash tests/candidate/check.sh <完整提交> <模組代理> [版本標籤]
 # 相依模組取自第二個引數，例如 file://<已下載的 GOMODCACHE>/cache/download 或 https://proxy.golang.org。
+# 提供版本標籤時，只在暫存的複本標記該提交，以正式版號預演，不更動來源儲存庫。
 set -euo pipefail
 root=$(cd "${RUDY_TEST_ROOT:?請透過 scripts/isolated.sh 執行}" && pwd -P)
-if [[ $# != 2 || ! $1 =~ ^[0-9a-f]{40}$ ]]; then
-    echo "請提供 40 位完整提交雜湊及模組代理" >&2
+tag=${3:-}
+if [[ $# -lt 2 || $# -gt 3 || ! $1 =~ ^[0-9a-f]{40}$ || ! $tag =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)?$ ]]; then
+    echo "請提供 40 位完整提交雜湊、模組代理及選填的版本標籤" >&2
     exit 2
 fi
 rev=$1
@@ -15,7 +17,8 @@ work=$(mktemp -d "$root/candidate.XXXXXXXX")
 fail() { echo "未通過：$*" >&2; exit 1; }
 
 # 只在本程序把正式網址導向本機複本，等同提交公開後的下載。相依模組不受影響。
-git clone -q --bare "$rudy" "$work/rudy.git"
+git clone -q --bare --no-tags "$rudy" "$work/rudy.git"
+[[ -z $tag ]] || git -C "$work/rudy.git" -c tag.gpgSign=false tag "$tag" "$rev"
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$work/rudy.git.insteadOf" GIT_CONFIG_VALUE_0="https://$module"
 export GOPROXY=$2 GONOPROXY=$module GONOSUMDB=$module GOTELEMETRYDIR="$work/telemetry"
 [[ $GOPROXY == file://* ]] && export GOSUMDB=off
@@ -27,7 +30,7 @@ cd "$work/consumer"
 find . -name '*.go' -exec sed -i.bak "s#\"$module/examples/#\"example.invalid/consumer/#" {} +
 find . -name '*.bak' -delete
 printf 'module example.invalid/consumer\n\ngo 1.26.0\n' > go.mod
-go get "$module@$rev"
+go get "$module@${tag:-$rev}"
 go mod tidy
 go vet ./...
 go test -count=1 ./...
@@ -35,7 +38,7 @@ go mod verify
 
 # 版本與校驗：沒有替換，相依版本與 Rudy 宣告一致，校驗值不衝突。
 version=$(go list -m -f '{{.Version}}' "$module")
-[[ $version == *"${rev:0:12}" ]] || fail "取得的 Rudy 是 $version"
+if [[ -n $tag ]]; then [[ $version == "$tag" ]]; else [[ $version == *"${rev:0:12}" ]]; fi || fail "取得的 Rudy 是 $version"
 git -C "$work/rudy.git" show "$rev:go.sum" > "$work/rudy.sum"
 while read -r path ver sum; do
     want=$(awk -v p="$path" -v v="$ver" '$1==p && $2==v {print $3}' "$work/rudy.sum")

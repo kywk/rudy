@@ -5,7 +5,7 @@
 ## 執行
 
 ```sh
-bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑> 1f1e4f76588b2efd73f5cba9ca4ee2a244da7077
+bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑> df0f16328cf4b87452bf1d6907dce1f186fe3e79
 ```
 
 - 需要 Go 1.26（測試）、Go 1.27.5（編譯 Gateway，可用 `GATEWAY_GO` 指定）、本機 Docker、`openssl` 與 `python3`。
@@ -19,14 +19,14 @@ bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑>
 | 項目 | 版本 |
 | --- | --- |
 | Rudy 產品程式 | 候選版 `50e04434f154`（測試在工作樹內執行，`tests/`、`docs/` 以外無差異） |
-| Corgi Gateway | `1f1e4f76588b2efd73f5cba9ca4ee2a244da7077`，Go 1.27.5 |
+| Corgi Gateway | `df0f16328cf4b87452bf1d6907dce1f186fe3e79`，Go 1.27.5 |
 | Corgi Go SDK | v0.1.0（`sdks/go` 子樹 `f72c5ab91390792e27f0c3032be148925aefb08b`） |
 | a2a-go | v2.9.0 |
 | 測試工具鏈 | Go 1.26.12 darwin/arm64 |
 
 ## 結果
 
-2026-12-24。通過 22 項、失敗 1 項、受阻 0 項。
+2026-12-24。23 項全部通過。較早的 Corgi `1f1e4f76` 通過 22 項，`TestWildcardTargets` 失敗。
 
 | 案例 | 內容 | 結果 |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑>
 | `TestInputRequired` | 需要輸入時停止等待 | 通過 |
 | `TestCancelAndStopEvidence` | 取消、停止、釋放分階段取得 | 通過 |
 | `TestCancelLostReply` | 取消回覆遺失，查件確認，不重送 | 通過 |
-| `TestWildcardTargets` | 金鑰 `targets` 為 `*` | **失敗**（Corgi） |
+| `TestWildcardTargets` | 金鑰 `targets` 為 `*` | 通過 |
 | `TestInvalidKey` | 無效金鑰，零送件 | 通過 |
 | `TestUnauthorizedProject` | 他案金鑰不能連線、送件或查件 | 通過 |
 | `TestRevokedKey` | 撤銷後不能查件與送件，紀錄狀態保留 | 通過 |
@@ -56,7 +56,7 @@ bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑>
 
 ## 不符與觀察
 
-- **Corgi：`targets` 的 `*` 不生效。** `contracts/openapi-v1.json` 的 `WorkspaceGrant.targets` 寫明「單一 `*` 代表全部」。實際以 `["*"]` 授權的金鑰，目錄為空、`Resolve` 得到 404。`internal/controlplane/services.go` 的 `restrictTargets` 把 `*` 當字面別名。空清單才代表全部。已於 Corgi `df0f1632` 修正，以該版執行時 23 項全部通過。
+- **Corgi `df0f1632` 之前，`targets` 的 `*` 不生效。** `contracts/openapi-v1.json` 的 `WorkspaceGrant.targets` 寫明「單一 `*` 代表全部」。修正前以 `["*"]` 授權的金鑰，目錄為空、`Resolve` 得到 404。`internal/controlplane/services.go` 的 `restrictTargets` 把 `*` 當字面別名，只有空清單代表全部。
 - **無效金鑰回 403。** 目錄端點回 403，Rudy 分類為 `PermissionDenied`，與未授權專案相同。資料面查件回 401，分類為 `AuthenticationFailed`。消費端無法在送件前區分金鑰無效與沒有權限。
 - **下架的別名沒有代碼。** 覆核 `disable` 後回 404，Rudy 回 `InvalidRequest`、`SourceCode` 為空，與不存在的別名相同。`agent_paused` 只出現在停用 Agent 等仍列於目錄的情況。
 - **停用 Agent 期間節點憑證也失效**，執行中的工作要重新啟用後才能交付。

@@ -1,6 +1,6 @@
 # 模組設計、發布與升級
 
-Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件記錄第一版的設計與驗證要求。儲存庫已公開，尚未發布正式版本，目前以[候選版](tracking/p5-candidate.md#候選清單)供消費端導入。P0 的合成測試結果只適用於已驗證的相依樣本。
+Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件記錄第一版的設計與驗證要求。目前版本為 v0.1.0，內容見[變更紀錄](../CHANGELOG.md)。P0 的合成測試結果只適用於已驗證的相依樣本。
 
 ## 模組與套件
 
@@ -40,7 +40,7 @@ Rudy 使用獨立 Git 儲存庫，所有套件依[單一模組決策](adr/0008-s
 
 ## 版本與交付
 
-Rudy 採用語意化版本（Semantic Versioning）。下表是發布規劃，尚無可安裝的正式版本。
+Rudy 採用語意化版本（Semantic Versioning）。各階段的相容性承諾如下。
 
 | 版本 | 相容性承諾 |
 | --- | --- |
@@ -52,13 +52,13 @@ Rudy 採用語意化版本（Semantic Versioning）。下表是發布規劃，�
 
 每次發布附上[變更紀錄](../CHANGELOG.md)、Corgi SDK 相依版本、支援的協定版本、最低 Go 版本與必要升級步驟。消費端固定 Rudy 版本，各自安排建置與部署。
 
-P5 完成可整合候選版本，P6 以同一候選版本驗證 Bloodhound 和真實 Corgi Gateway，通過後才交付 `v0.1.0`。批次升級工具在 P7 交付。實際標記版本、推送及對外發布須有相應授權。各版必要證據與選驗範圍見[驗收矩陣](requirements/acceptance.md)。
+P5 完成可整合候選版本，P6 以同一候選版本驗證 Bloodhound 和真實 Corgi Gateway，通過後交付 `v0.1.0`。批次升級工具在 P7 交付。實際標記版本、推送及對外發布須有相應授權。各版必要證據與選驗範圍見[驗收矩陣](requirements/acceptance.md)。
 
 ### 發布來源與離線建置
 
 一般環境透過版本化的 Go Module 取得 Rudy。企業環境可使用 Git Mirror 或 Go Module Proxy。無法連外的建置環境可使用 `vendor` 或包含固定版本依賴的可重現封裝。
 
-驗證發布物時，使用沒有相鄰 Rudy 與 Corgi 原始碼目錄的乾淨消費端。正式發布不得依賴開發機的絕對路徑。[封裝檢查](../tests/candidate/check.sh)從指定提交產生正式模組，由外部消費端下載並執行範例，再以 `vendor` 在空快取下離線建置：
+驗證發布物時，使用沒有相鄰 Rudy 與 Corgi 原始碼目錄的乾淨消費端。正式發布不得依賴開發機的絕對路徑。標記前在指令末端加上版本標籤，以正式版號預演，不會更動來源儲存庫。[封裝檢查](../tests/candidate/check.sh)從指定提交產生正式模組，由外部消費端下載並執行範例，再以 `vendor` 在空快取下離線建置：
 
 ```sh
 bash scripts/isolated.sh RU-19 local-01 bash tests/candidate/check.sh <完整提交> https://proxy.golang.org
