@@ -39,6 +39,9 @@ go mod verify
 # 版本與校驗：沒有替換，相依版本與 Rudy 宣告一致，校驗值不衝突。
 version=$(go list -m -f '{{.Version}}' "$module")
 if [[ -n $tag ]]; then [[ $version == "$tag" ]]; else [[ $version == *"${rev:0:12}" ]]; fi || fail "取得的 Rudy 是 $version"
+# 重用批號時，快取可能留有同版號的舊內容。
+info=$(go env GOMODCACHE)/cache/download/$module/@v/$version.info
+grep -q "\"$rev\"" "$info" || fail "快取中的 $version 不是來自 $rev，請換批號"
 git -C "$work/rudy.git" show "$rev:go.sum" > "$work/rudy.sum"
 while read -r path ver sum; do
     want=$(awk -v p="$path" -v v="$ver" '$1==p && $2==v {print $3}' "$work/rudy.sum")

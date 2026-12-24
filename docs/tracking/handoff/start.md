@@ -1,22 +1,23 @@
 # Rudy 開發 PM 交接
 
-**下一批是 RU-22（v0.1.0 交付審查）。** P0～P5、RU-20 與 RU-21 已完成。2026-12-24 的[任務卡](../tasks.md)共 21 張完成、1 張可開工、5 張待前置。
+**下一批是 RU-23（批次升級工具），RU-25（後續導入）可同時進行。** P0～P6 已完成。2026-12-24 的[任務卡](../tasks.md)共 22 張完成、2 張可開工、3 張待前置。
 
 ## 一句啟動指令
 
 ```text
-請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，從 RU-22（v0.1.0 交付審查）開始，依交接規則派工、獨立驗收、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
+請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，從 RU-23（批次升級工具）開始，依交接規則派工、獨立驗收、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
 ```
 
 ## 待使用者決定
 
-Bloodhound 何時部署。
+1. 是否標記並推送 `v0.1.0`。提交與校驗值見 [RU-22 結果](../p6.md#ru-22-結果)。
+2. Bloodhound 何時升級到 `v0.1.0` 與部署。升級時，`tests/rudy/check.sh` 只接受候選版號的檢查須一併調整。
 
 ## 接手基準
 
 - P0～P6 已合回 `main`，並推送到公開儲存庫 `github.com/kywk/rudy`。之後的推送仍須另行授權。提交與結果見 [P3](../p3.md)、[RU-14](../p4.md)、[RU-15](../p4-tasks.md)、[RU-16](../p5-run.md)、[RU-17、RU-18](../p5.md)、[RU-19](../p5-candidate.md)、[P6](../p6.md) 紀錄。Rudy 的工作樹、暫存分支、測試產物與子代理對話均已清理。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
 - 依[專案規範](../../../AGENTS.md)讀[產品規格](../../requirements/spec.md)、[架構](../../architecture/overview.md)與[任務卡](../tasks.md)。沿用 [Q1～Q48](../../requirements/decisions.md)，Q36 的最低版本為 Go 1.26.0。
-- 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。目前的[候選版](../p5-candidate.md#候選清單)為 `50e0443`。需要修改候選程式時，更新候選清單並重驗受影響案例。
+- 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。可發布的版本為 `aa26e2a`，見 [RU-22 結果](../p6.md#ru-22-結果)。Whippet 正在導入，已裁定的需求也列在該處。
 - Bloodhound 本機 `main`（`72dfffb`）已改用 Rudy，已推送、未部署。真實 Gateway 的驗收以 [tests/gateway](../../../tests/gateway/README.md) 重現。
 - Corgi SDK 使用[正式模組路徑](../corgi-rc1.md#正式模組路徑) `github.com/kywk/corgi/sdks/go` v0.1.0，可直接下載，不必映射來源。Corgi `main` 為 `df0f1632`，SDK 內容與 v0.1.0 相同。
 - `go mod download all` 會在 `go.sum` 寫入多餘校驗值，之後要執行 `go mod tidy`。
