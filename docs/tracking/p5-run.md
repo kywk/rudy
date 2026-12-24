@@ -19,9 +19,9 @@ RU-16 由本機 main `a0c454e` 開始，整合分支 `feature/ru-16`。沿用 Q1
 
 ### 結構驗證
 
-- `OutputSchema` 須為 JSON 物件，且可編譯。沒有 `$schema` 時採 Draft 2020-12，另支援套件內建的各版方言。引用文件以外的 `$ref`、不認得的 `$schema` 或無法編譯時為 `InvalidRequest`、`not_sent`、零連線，不取憑證。任何情況都不連線或讀檔取得 Schema。`format` 依方言的預設規則。
+- `OutputSchema` 須為 JSON 物件，且可編譯。沒有 `$schema` 時採 Draft 2020-12，另支援套件內建的各版方言。`$ref` 可引用同一份文件，或套件內建的 json-schema.org 標準 Schema。引用其他文件、不認得的 `$schema`、以單一詞彙（`/meta/…`）作為 `$schema`，或無法編譯時為 `InvalidRequest`、`not_sent`、零連線，不取憑證。任何情況都不連線或讀檔取得 Schema。`format` 依方言的預設規則，`pattern` 採 Go 正規表示式，不支援 lookahead。
 - 模型的 `Generate`、`Stream`，以及 Agent 與 Corgi 的 `Send`、`Stream`，在請求帶有 `OutputSchema` 且當次結果為 `completed` 時驗證。依紀錄的操作沒有 Schema，由消費端以 `rudy.VerifyOutput` 驗證。
-- 驗證對象為 `Data`。`Data` 為空且 `Text` 為有效 JSON 時採用 `Text`，並填入 `Data`。數值不經浮點數轉換。
+- 驗證對象為 `Data`。`Data` 為空且 `Text` 為有效 JSON 時採用 `Text`，並填入 `Data`。數值不經浮點數轉換。指數絕對值超過 4096 的數值，在成果中視為不符，在 Schema 中視為無法編譯，避免展開極大數值而耗盡資源。
 - 不改變 `Status`、`RawOutput` 與 `Receipt`，不修改傳入的結果或其任務紀錄，不發出任何請求。
 
 | 情況 | `Verification.Schema` | 錯誤 |
@@ -53,7 +53,7 @@ RU-16 由本機 main `a0c454e` 開始，整合分支 `feature/ru-16`。沿用 Q1
 - `Run` 依 `source.Kind` 只使用一個管道，其他管道不建立用戶端、不連線。來源設定無效時同該管道的 `New`，狀態為 `not_sent`。`RemoteDeadline` 非零一律為 `UnsupportedCapability`、`not_sent`、零連線。
 - 工作至多送出一次。任何錯誤、中斷或驗證失敗都不重新推論或派工，也不改用其他來源。
 - `OnEvent` 為 nil 時，模型用 `Generate`，Agent 與 Corgi 用 `Send`，受理後等待。`OnEvent` 非 nil 時用 `Stream`，來源不支援串流為 `UnsupportedCapability`、`not_sent`，不自行降級。
-- 取得任務識別碼後、開始等待前呼叫 `OnTask` 恰好一次。模型、立即訊息與沒有任務識別碼時不呼叫。`Send` 回覆已結束的任務時仍呼叫。回呼失敗時停止，原樣回傳該錯誤與目前結果，不等待、不取消。
+- 取得任務識別碼後、開始等待前呼叫 `OnTask` 恰好一次。模型、立即訊息與沒有任務識別碼時不呼叫。`Send` 回覆已結束的任務時仍呼叫，Corgi 會先查件取得成果。回呼失敗時停止，原樣回傳該錯誤與目前結果，不等待、不取消。
 - 送件結果不明或被拒時直接回傳，不自動查回，由消費端依[使用方式](../corgi-integration.md#受管任務)處理。
 - 串流在取得任務識別碼後因 `Unavailable` 或 `Timeout` 中斷，且呼叫端未取消、任務尚未結束時，改以查件等待最終結果，之後不再交付事件。回呼失敗不適用。`Timeouts.Wait` 為串流與後續等待合計的上限。
 - 需要輸入或授權、等待期限已到、呼叫端取消與查件失敗，結果同各管道的 `Wait`。
