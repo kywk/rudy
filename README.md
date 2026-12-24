@@ -5,7 +5,7 @@ Rudy 是供消費端專案共用的 Go 函式庫，讓各專案用一致的方�
 **目前可直連模型與外部 A2A 1.0 Agent，並可透過 Corgi 委派任務。** [`model`](model/client.go) 套件支援 Chat Completions 與 Responses 的一般請求、串流、工具呼叫格式及連線檢查，用法見[串流與工具範例](examples/model/conversation.go)。[`agent`](agent/client.go) 套件支援名片核對、送件、查件、等待、取消與事件串流，用法見[任務保存與接續範例](examples/agent/task.go)。[`corgi`](corgi/client.go) 套件支援子專案、探索、受管任務、回條驗證與停止查證，用法見[子專案範例](examples/corgi/provision.go)與[受管任務範例](examples/corgi/task.go)。[`runner`](runner/runner.go) 套件以同一個 `Run` 呼叫三種來源，並驗證成果結構與回條政策，用法見[切換來源範例](examples/runner/report.go)。[共用契約範例](examples/contract/consumer.go)示範如何注入 `Runner` 和判斷未知受理。[`observe`](observe/observe.go) 提供選用的 slog 與 OpenTelemetry 觀測，[`rudytest`](rudytest/server.go) 供消費端在測試中模擬三種來源，用法見[測試範例](examples/rudytest/consumer_test.go)。目前版本為 [v0.1.0](CHANGELOG.md)。
 
 ```sh
-go get github.com/kywk/rudy@v0.1.0
+go get github.com/kywk/rudy@v0.1.1
 ```
 
 從[下一批開工交接](docs/tracking/handoff/start.md)開始。查看[文件導覽](docs/README.md)、[決策追蹤](docs/requirements/decisions.md)、[任務卡](docs/tracking/tasks.md)及[驗收矩陣](docs/requirements/acceptance.md)。
