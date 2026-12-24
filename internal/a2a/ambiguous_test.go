@@ -167,6 +167,7 @@ func TestFoldMatchesDecoder(t *testing.T) {
 		`{"a\\":"}{\"","b":"]","A":1}`:             true,
 		`{"a\\":"\\","A\\":"{"}`:                   false,
 		`{"parts":[{"text":"},{"},{"text":"\\"}]}`: true,
+		`{"a":"\",\"a","b":1}`:                     true,
 		`{"data":{"parts":[{"a":1,"A":2}]}}`:       true,
 		`{"parts":[[{"text":"","TEXT":""}]]}`:      false,
 		`{"a":1`:                                   true,
