@@ -1,11 +1,11 @@
 # Rudy 開發 PM 交接
 
-**下一批是 RU-24（發布流程與維護交接），RU-25（後續導入）可同時進行。** P0～P6 與 [RU-23](../p7.md#ru-23-結果) 已完成。2026-12-24 的[任務卡](../tasks.md)共 23 張完成、2 張可開工、2 張待前置。
+**RU-25（後續導入）進行中，完成後接 RU-26（批次升級演練）。** P0～P6 與 [RU-23、RU-24](../p7.md) 已完成。2026-12-24 的[任務卡](../tasks.md)共 24 張完成、1 張進行中、2 張待前置。發布與升級依[維護手冊](../../maintenance.md)。
 
 ## 一句啟動指令
 
 ```text
-請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，從 RU-24（發布流程與維護交接）開始，依交接規則派工、獨立驗收、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
+請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，從 RU-25（後續導入驗收）接續，依交接規則派工、獨立驗收、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
 ```
 
 ## 待使用者決定
@@ -16,7 +16,7 @@ Bloodhound 何時升級到 `v0.1.2` 與部署。升級時，`tests/rudy/check.sh
 
 - P0～P6 已合回 `main`，並推送到公開儲存庫 `github.com/kywk/rudy`。之後的推送仍須另行授權。提交與結果見 [P3](../p3.md)、[RU-14](../p4.md)、[RU-15](../p4-tasks.md)、[RU-16](../p5-run.md)、[RU-17、RU-18](../p5.md)、[RU-19](../p5-candidate.md)、[P6](../p6.md) 紀錄。Rudy 的工作樹、暫存分支、測試產物與子代理對話均已清理。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
 - 依[專案規範](../../../AGENTS.md)讀[產品規格](../../requirements/spec.md)、[架構](../../architecture/overview.md)與[任務卡](../tasks.md)。沿用 [Q1～Q48](../../requirements/decisions.md)，Q36 的最低版本為 Go 1.26.0。
-- 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。已發布 `v0.1.0`（`aa26e2a`）與 [`v0.1.1`](../p7.md#v011-補強)（`23e47e4`）、[`v0.1.2`](../p7.md#v012-補強)（`7db7774`），標籤不可移動。Whippet 已使用 `v0.1.1` 合回 `develop`（`1f26b40`），未部署。Airedale 導入中，尚未合回，已裁定的需求見 [P6](../p6.md#whippet-回報的需求)與 [P7](../p7.md#v011-補強)。
+- 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。已發布 `v0.1.0`（`aa26e2a`）與 [`v0.1.1`](../p7.md#v011-補強)（`23e47e4`）、[`v0.1.2`](../p7.md#v012-補強)（`7db7774`），標籤不可移動。Whippet 已使用 `v0.1.2` 合回 `develop`（`9e49c7e`）。Airedale 已合回 `main`（`4da4068`），正式派工仍用原入口，獨立驗收進行中。兩者均未部署，已裁定的需求見 [P6](../p6.md#whippet-回報的需求)與 [P7](../p7.md#v011-補強)。
 - Bloodhound 本機 `main`（`72dfffb`）已改用 Rudy，已推送、未部署。真實 Gateway 的驗收以 [tests/gateway](../../../tests/gateway/README.md) 重現。
 - Corgi SDK 使用[正式模組路徑](../corgi-rc1.md#正式模組路徑) `github.com/kywk/corgi/sdks/go` v0.1.0，可直接下載，不必映射來源。Corgi `main` 為 `df0f1632`，SDK 內容與 v0.1.0 相同。
 - `go mod download all` 會在 `go.sum` 寫入多餘校驗值，之後要執行 `go mod tidy`。
