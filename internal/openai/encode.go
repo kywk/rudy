@@ -44,6 +44,7 @@ type Turn struct {
 	Text    string
 	Calls   []ToolCall
 	Results []ToolResult
+	Input   string
 }
 
 // 兩種協定都要求 Schema 名稱，公開契約沒有對應欄位。
@@ -82,6 +83,9 @@ func chatParams(req Request) sdk.ChatCompletionNewParams {
 		}
 		for _, result := range turn.Results {
 			p.Messages = append(p.Messages, sdk.ToolMessage(result.Output, result.CallID))
+		}
+		if turn.Input != "" {
+			p.Messages = append(p.Messages, sdk.UserMessage(turn.Input))
 		}
 	}
 	for _, tool := range req.Tools {
@@ -150,6 +154,9 @@ func responseItems(req Request) responses.ResponseInputParam {
 			item := responses.ResponseInputItemParamOfFunctionCallOutput(result.Output)
 			item.OfFunctionCallOutput.CallID = sdk.String(result.CallID)
 			items = append(items, item)
+		}
+		if turn.Input != "" {
+			items = append(items, responses.ResponseInputItemParamOfMessage(turn.Input, responses.EasyInputMessageRoleUser))
 		}
 	}
 	return items

@@ -30,11 +30,13 @@ type ToolCall struct {
 	Arguments string
 }
 
-// Turn 記錄模型先前一輪的回覆及消費端執行工具後的結果。
+// Turn 依序為模型的回覆與工具要求、消費端執行工具後的結果，以及之後的使用者訊息。
+// 空白欄位不送出，只填 Input 可連續加入使用者訊息。
 type Turn struct {
 	Text    string
 	Calls   []ToolCall
 	Results []ToolResult
+	Input   string
 }
 
 type ToolResult struct {

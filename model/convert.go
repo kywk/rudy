@@ -72,7 +72,7 @@ func (c *Client) prepare(req Request, need ...rudy.Capability) (openai.Request, 
 		in.Tools = append(in.Tools, openai.Tool(t))
 	}
 	for _, t := range req.Turns {
-		turn := openai.Turn{Text: t.Text}
+		turn := openai.Turn{Text: t.Text, Input: t.Input}
 		for _, call := range t.Calls {
 			turn.Calls = append(turn.Calls, openai.ToolCall(call))
 		}
