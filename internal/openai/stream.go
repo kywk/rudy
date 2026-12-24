@@ -84,7 +84,7 @@ func (c *Client) Stream(ctx context.Context, policy retry.Policy, protocol rudy.
 	}
 	for !a.done {
 		if err := interrupted(ctx); err != nil {
-			return a.result(req, err)
+			return a.result(err)
 		}
 		timer.start(ctx, cancel, policy)
 		more := decoder.Next()
@@ -96,7 +96,7 @@ func (c *Client) Stream(ctx context.Context, policy retry.Policy, protocol rudy.
 			} else if a.reply.FinishReason == "" {
 				err = invalidResponse(resp, "")
 			}
-			return a.result(req, err)
+			return a.result(err)
 		}
 		// 解碼器會在每行資料後補上換行，移除後才是原文。
 		raw := bytes.TrimSuffix(decoder.Event().Data, []byte("\n"))
@@ -105,14 +105,14 @@ func (c *Client) Stream(ctx context.Context, policy retry.Policy, protocol rudy.
 		}
 		if string(bytes.TrimSpace(raw)) == "[DONE]" {
 			if a.reply.FinishReason == "" {
-				return a.result(req, invalidResponse(resp, ""))
+				return a.result(invalidResponse(resp, ""))
 			}
 			break
 		}
 		a.events = nil
 		name, ok := apply(decoder.Event().Type, raw)
 		if !ok {
-			return a.result(req, invalidResponse(resp, ""))
+			return a.result(invalidResponse(resp, ""))
 		}
 		if len(a.events) == 0 {
 			a.events = []rudy.Event{{Kind: rudy.EventProtocol}}
@@ -120,11 +120,11 @@ func (c *Client) Stream(ctx context.Context, policy retry.Policy, protocol rudy.
 		for _, event := range a.events {
 			event.ProtocolEvent, event.Raw = name, raw
 			if emit(ctx, event) != nil {
-				return a.result(req, interrupted(ctx))
+				return a.result(interrupted(ctx))
 			}
 		}
 	}
-	return a.result(req, nil)
+	return a.result(nil)
 }
 
 // open 只取得回應標頭，本文由呼叫端讀取及關閉。
@@ -151,10 +151,7 @@ type assembly struct {
 }
 
 // result 優先回報終止事件的錯誤，其次為格式錯誤，最後才是終止後的連線問題。
-func (a *assembly) result(req Request, err error) (Reply, error) {
-	if a.reply.Status == rudy.StatusCompleted && a.err == nil {
-		a.err = a.reply.structure(req, a.resp)
-	}
+func (a *assembly) result(err error) (Reply, error) {
 	if a.err != nil {
 		err = a.err
 	}

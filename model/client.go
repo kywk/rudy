@@ -77,7 +77,16 @@ func (c *Client) Probe(ctx context.Context) (Response, error) {
 func (c *Client) Generate(ctx context.Context, req Request) (Response, error) {
 	op := telemetry.Start(ctx, c.source, "generate")
 	reply, err := c.generate(op.Context, req)
+	reply, err = verify(reply, err, req)
 	op.End(req.RequestID, reply.Result, err)
+	return reply, err
+}
+
+// verify 驗證結構化成果。拒答與工具要求沒有成果可驗證。
+func verify(reply Response, err error, req Request) (Response, error) {
+	if err == nil && reply.Refusal == "" && len(reply.ToolCalls) == 0 {
+		reply.Result, err = rudy.VerifyOutput(reply.Result, req.OutputSchema)
+	}
 	return reply, err
 }
 
@@ -104,6 +113,7 @@ func (c *Client) generate(ctx context.Context, req Request) (Response, error) {
 func (c *Client) Stream(ctx context.Context, req Request, onEvent EventFunc) (Response, error) {
 	op := telemetry.Start(ctx, c.source, "stream")
 	reply, err := c.stream(op.Context, req, onEvent)
+	reply, err = verify(reply, err, req)
 	op.End(req.RequestID, reply.Result, err)
 	return reply, err
 }

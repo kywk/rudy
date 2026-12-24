@@ -95,6 +95,7 @@ func (c *Client) Discover(ctx context.Context) (Card, error) {
 func (c *Client) Send(ctx context.Context, req rudy.Request) (rudy.Result, error) {
 	op := telemetry.Start(ctx, c.source, "send")
 	result, err := c.send(op.Context, req)
+	result, err = c.verify(result, err, req)
 	op.End(req.RequestID, result, err)
 	return result, err
 }
@@ -143,6 +144,7 @@ func (c *Client) Recover(ctx context.Context, record rudy.TaskRecord) (rudy.Resu
 func (c *Client) Stream(ctx context.Context, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
 	op := telemetry.Start(ctx, c.source, "stream")
 	result, err := c.stream(ctx, op.Context, req, opts)
+	result, err = c.verify(result, err, req)
 	op.End(req.RequestID, result, err)
 	return result, err
 }
@@ -158,6 +160,7 @@ func (c *Client) Subscribe(ctx context.Context, record rudy.TaskRecord, onEvent 
 func (c *Client) onTask(ctx context.Context, name string, record rudy.TaskRecord, run func(context.Context, rudy.TaskRecord) (rudy.Result, error)) (rudy.Result, error) {
 	op := telemetry.Start(ctx, c.source, name)
 	result, err := run(op.Context, record)
+	result = c.markReceipt(result)
 	op.End(record.RequestID, result, err)
 	return result, err
 }

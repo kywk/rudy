@@ -8,6 +8,7 @@ import (
 
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/openai"
+	"github.com/kywk/rudy/internal/validation"
 )
 
 // prepare 在取得憑證與連線前核對能力和輸入，再轉為協定層的請求。
@@ -50,8 +51,10 @@ func (c *Client) prepare(req Request, need ...rudy.Capability) (openai.Request, 
 	} else if req.Input.Text == "" {
 		return in, reject(rudy.InvalidRequest, "input is required")
 	}
-	if len(req.OutputSchema) != 0 && !isObject(req.OutputSchema) {
-		return in, reject(rudy.InvalidRequest, "output schema must be a JSON object")
+	if len(req.OutputSchema) != 0 {
+		if _, err := validation.Object(req.OutputSchema); err != nil {
+			return in, reject(rudy.InvalidRequest, "output schema cannot be compiled")
+		}
 	}
 	for _, a := range in.Attachments {
 		if len(a.Data) == 0 {

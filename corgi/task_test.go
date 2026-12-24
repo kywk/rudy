@@ -209,3 +209,28 @@ func TestIdle(t *testing.T) {
 		t.Fatal(seen, err)
 	}
 }
+
+// TestCheckInput 核對驗證內容與 Gateway 交給 Agent 的任務輸入相同。
+func TestCheckInput(t *testing.T) {
+	for _, test := range []struct{ contract, message, code string }{
+		{``, `{}`, ""},
+		{`{"const":9007199254740993}`, `{"parts":[{"data":9007199254740993}]}`, ""},
+		{`{"type":"null"}`, `{"parts":[{"data":null}]}`, ""},
+		{`{"const":{"text":"a"}}`, `{"parts":[{"text":"a"}]}`, ""},
+		{`{"const":{"parts":[{"text":"a"},{"data":1}]}}`, `{"parts":[{"text":"a"},{"data":1}]}`, ""},
+		{`false`, `{"parts":[{"data":1}]}`, CodeInputMismatch},
+	} {
+		var contract json.RawMessage
+		if test.contract != "" {
+			contract = json.RawMessage(test.contract)
+		}
+		err := checkInput(contract, json.RawMessage(test.message))
+		var detail *rudy.Error
+		if test.code == "" && err != nil || test.code != "" && (!errors.As(err, &detail) || detail.Kind != rudy.InvalidRequest || detail.SourceCode != test.code) {
+			t.Errorf("%s: %v", test.contract, err)
+		}
+	}
+	if err := checkInput(json.RawMessage(`{"$ref":"other.json"}`), json.RawMessage(`{"parts":[{"data":1}]}`)); !errors.Is(err, rudy.UnsupportedCapability) {
+		t.Error(err)
+	}
+}
