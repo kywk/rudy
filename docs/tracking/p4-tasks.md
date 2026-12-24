@@ -27,7 +27,7 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 
 - 請求核對同 P3，另有兩項：`MessageID` 含 NUL 字元為 `InvalidRequest`。`Metadata` 非空為 `UnsupportedCapability`，因為 Gateway 不會轉交訊息的中繼資料。兩者皆為 `not_sent`。
 - 每次送件都先執行 `Resolve` 的完整核對，失敗即為 `not_sent`，錯誤相同，`Task` 為 nil。
-- 附件類型須符合名片的 `InputModes`。名片列出 `application/octet-stream` 時接受任何類型。不符為 `UnsupportedCapability`。
+- 附件類型須符合名片的 `InputModes`。名片列出 `application/octet-stream` 時接受任何類型，沒有列出任何類型時不判斷。不符為 `UnsupportedCapability`。
 - 片段順序同 P3，要求 `returnImmediately`。只有一個 JSON 或文字片段時，Gateway 以它作為任務輸入，文字為 `{"text": …}`。有多個片段時為 `{"parts": […]}`。目標設有業務契約時，消費端應將指示放入 JSON，不使用 `Instruction`。
 - 送件結果的分類同 P3。同一 `MessageID` 內容不同時為 `rejected`、`InvalidRequest`。
 - 受管送件一律回覆任務。回覆立即訊息視為 `InvalidResponse` 與 `UnknownOutcome`，狀態為 `unknown`。
@@ -63,7 +63,7 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 - 有回條且政策不是 `disabled` 時，每次操作最多取一次公鑰，採 `Query` 期限並可重試，不跨操作快取。公鑰集合為空視為 `invalid_receipt`。
 - 呼叫端在取公鑰期間取消時，仍回傳成果與 `receipt_keys_unavailable`，不附錯誤。
 - 驗證通過後，紀錄的 `Target.AgentID` 為回條的 `agentId`。
-- `CheckStatus` 不取公鑰、不驗證，也不改變 `AgentID`。
+- `CheckStatus` 不取公鑰，不驗證，也不因回條改變 `AgentID`。
 
 ### 用量
 
@@ -78,7 +78,7 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 - `Cancel` 同 P3。回覆不作為停止證據。
 - 查件得到 `cancelled` 且帶有 stop/v1 時核對證據：任務識別碼相符，`attemptId` 與 `agentId` 非空，紀錄已有 `AgentID` 時須相同，各時間為正整數、依取消、停止、釋放的順序不遞減，且不晚於本機時間。任何一項不符即整份不採用，不附錯誤。
 - 有停止時間時 `ProcessStopped` 為 true。另有釋放時間且官方 `ConfirmedStop` 成立時 `ResourcesReleased` 為 true。有釋放時間但沒有停止時間視為不符。沒有證據的欄位維持 nil，不填 false。紀錄中已為 true 的欄位不會退回。
-- 採用證據時，紀錄的 `Target.AgentID` 為證據的 `agentId`。證據不改變 `CancelAccepted`。
+- 缺少取消時間視為不符。採用證據時，紀錄的 `Target.AgentID` 為證據的 `agentId`，`CheckStatus` 亦同。證據不改變 `CancelAccepted`。
 - `ConfirmStop` 查件一次，回傳更新後的證據。尚未取消或證據不全時不附錯誤，查件失敗時回傳紀錄原有的證據與該錯誤。
 - `Get`、`CheckStatus`、`Wait` 與 `Recover` 也會更新紀錄中的停止證據。
 
@@ -87,7 +87,7 @@ RU-15 由本機 main `f997cc9` 開始，整合分支 `feature/ru-15`。使用者
 - 有 `TaskID` 時同 `Get`，沒有時以 `RecoverTask` 依 `MessageID` 查回，不取名片。
 - 找到後以取得的識別碼查件，結果同 `Get`，紀錄補上 `TaskID`。查件失敗時狀態為 `accepted`，保留 `TaskID`，錯誤不含 `UnknownOutcome`。
 - 查無時為 `unknown`，錯誤符合 `UnknownOutcome`，`SourceCode` 為 `message_not_found`。不查列表，不重送。
-- 查詢失敗、缺少回顯或回覆矛盾時為 `unknown`，錯誤同時符合原分類與 `UnknownOutcome`。
+- 取不到憑證、查詢失敗、缺少回顯或回覆矛盾時為 `unknown`，錯誤同時符合原分類與 `UnknownOutcome`。
 - 由直連 Agent 執行的受管任務不記錄訊息識別碼，無法查回。
 
 ### 串流

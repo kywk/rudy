@@ -76,8 +76,9 @@ var a2aHeader = []string{"A2A-Version", "1.0", "A2A-Extensions", receiptURI + ",
 
 func (w corgiWire) checked(res response) response {
 	w.t.Helper()
-	if strings.Contains(string(res.body), "ext/usage") {
-		w.t.Errorf("模擬服務不得附 usage/v1：%s", res.body)
+	// 名片只是宣告能力，任務須經協商才附用量。
+	if strings.Contains(string(res.body), "ext/usage") && !strings.Contains(string(res.body), `"supportedInterfaces"`) {
+		w.t.Errorf("未協商時不得附 usage/v1：%s", res.body)
 	}
 	return res
 }
@@ -92,7 +93,7 @@ func (w corgiWire) stream(target, body string) sse {
 	w.t.Helper()
 	got := stream(w.t, w.src, "POST", target, body, a2aHeader...)
 	if strings.Contains(strings.Join(got.events, "\n"), "ext/usage") {
-		w.t.Errorf("模擬服務不得附 usage/v1：%v", got.events)
+		w.t.Errorf("未協商時不得附 usage/v1：%v", got.events)
 	}
 	return got
 }
@@ -250,7 +251,7 @@ func TestCorgiDirectory(t *testing.T) {
 	if !binding || dig(signed, "capabilities", "streaming") != true || dig(signed, "signatures", 0) == nil {
 		t.Errorf("名片 = %v", signed)
 	}
-	if extensions[receiptURI] == nil || dig(extensions[recoveryURI], "params", "lookupByMessageId") != true || str(extensions[recoveryURI], "params", "retention") != "taskLifetime" {
+	if extensions[receiptURI] == nil || extensions[usageURI] == nil || dig(extensions[recoveryURI], "params", "lookupByMessageId") != true || str(extensions[recoveryURI], "params", "retention") != "taskLifetime" {
 		t.Errorf("名片擴充 = %v", extensions)
 	}
 	if res := w.do("GET", w.card(parent), "", "Authorization", ""); res.status != 401 {
