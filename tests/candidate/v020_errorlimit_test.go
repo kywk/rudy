@@ -74,7 +74,8 @@ func TestV020StreamRequestOtherReplyLimit(t *testing.T) {
 				if read > (limit>>20)+16 {
 					t.Errorf("讀取量超過一般上限：來源寫出 %d MiB", read)
 				}
-				if allocated > 256 {
+				// 競態檢查會另外配置約 80 MiB。誤用串流上限時，配置量至少約 510 MiB。
+				if allocated > 384 {
 					t.Errorf("配置 %d MiB", allocated)
 				}
 				if err == nil {
