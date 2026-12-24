@@ -2,6 +2,8 @@ package rudy
 
 import (
 	"errors"
+	"math"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -68,6 +70,17 @@ func TestPinnedAddressValidate(t *testing.T) {
 			Network: NetworkPolicy{PinnedAddress: test.pin, Allowlist: test.allow}}
 		if err := s.Validate(); !errors.Is(err, test.want) {
 			t.Errorf("%s %s: %v", test.endpoint, test.pin, err)
+		}
+	}
+}
+
+// 只有 -1 表示不限制。型別為 nil 的傳輸等同未設定。
+func TestNetworkLimitValidate(t *testing.T) {
+	for limit, want := range map[int64]error{0: nil, 1: nil, -1: nil, -2: InvalidConfig, math.MinInt64: InvalidConfig} {
+		s := Source{ID: "synthetic", Version: "1", Kind: SourceAgent, Endpoint: "https://agent.invalid", Network: NetworkPolicy{MaxResponseBytes: limit}}
+		s.Runtime.Transport = (*http.Transport)(nil)
+		if err := s.Validate(); !errors.Is(err, want) {
+			t.Errorf("%d: %v", limit, err)
 		}
 	}
 }

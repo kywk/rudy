@@ -99,7 +99,7 @@ func (s Source) validateCard() error {
 
 func (s Source) validateNetwork() error {
 	n := s.Network
-	if n.MaxResponseBytes < 0 {
+	if n.MaxResponseBytes < -1 {
 		return InvalidConfig
 	}
 	for _, entry := range n.Allowlist {
@@ -151,11 +151,6 @@ func (s Source) validateNetwork() error {
 			if !policy.Value(v) {
 				return InvalidConfig
 			}
-		}
-	}
-	if s.Runtime.Transport != nil {
-		if tr, ok := s.Runtime.Transport.(*http.Transport); !ok || tr == nil {
-			return InvalidConfig
 		}
 	}
 	return nil

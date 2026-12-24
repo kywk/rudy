@@ -7,15 +7,6 @@ import (
 	"github.com/kywk/rudy/internal/telemetry"
 )
 
-// 回條的原因代碼，與根套件相同。
-const (
-	ReasonReceiptMissing  = rudy.ReasonReceiptMissing
-	ReasonReceiptInvalid  = rudy.ReasonReceiptInvalid
-	ReasonReceiptPartial  = rudy.ReasonReceiptPartial
-	ReasonReceiptDisabled = rudy.ReasonReceiptDisabled
-	ReasonKeysUnavailable = rudy.ReasonKeysUnavailable
-)
-
 // CodeInputMismatch 表示輸入不符目標的業務契約，尚未送件。
 const CodeInputMismatch = "input_contract_mismatch"
 

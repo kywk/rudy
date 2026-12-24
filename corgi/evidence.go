@@ -122,19 +122,19 @@ func (c *Client) checkReceipt(ctx context.Context, result rudy.Result, out outpu
 	lenient := rudy.VerificationFailedStatus
 	switch c.source.ReceiptPolicy {
 	case rudy.ReceiptDisabled:
-		return rudy.Unverified, ReasonReceiptDisabled, ""
+		return rudy.Unverified, rudy.ReasonReceiptDisabled, ""
 	case rudy.ReceiptIfPresent:
 		lenient = rudy.Unverified
 	}
 	if len(result.Receipt) == 0 {
-		return lenient, ReasonReceiptMissing, ""
+		return lenient, rudy.ReasonReceiptMissing, ""
 	}
 	var keys sdk.JWKS
 	if _, err := c.call(ctx, retry.PublicKey, func(ctx context.Context) (err error) {
 		keys, err = c.api.FetchJWKS(ctx)
 		return err
 	}); err != nil {
-		return rudy.Unverified, ReasonKeysUnavailable, ""
+		return rudy.Unverified, rudy.ReasonKeysUnavailable, ""
 	}
 	receipt := sdk.Object(extension(result.Metadata, sdk.ReceiptURI))
 	for _, data := range out.data {
@@ -142,10 +142,10 @@ func (c *Client) checkReceipt(ctx context.Context, result rudy.Result, out outpu
 			continue
 		}
 		if !out.sole() {
-			return lenient, ReasonReceiptPartial, ""
+			return lenient, rudy.ReasonReceiptPartial, ""
 		}
 		agent, _ := receipt["agentId"].(string)
 		return rudy.Verified, "", agent
 	}
-	return rudy.VerificationFailedStatus, ReasonReceiptInvalid, ""
+	return rudy.VerificationFailedStatus, rudy.ReasonReceiptInvalid, ""
 }

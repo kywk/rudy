@@ -89,13 +89,13 @@ func TestReceipts(t *testing.T) {
 		reason, output           string
 	}{
 		"符合":     {sole, string(receipt), jwks, "", rudy.Verified, "", data},
-		"部分":     {mixed, string(receipt), jwks, "", failed, ReasonReceiptPartial, mixed},
-		"寬鬆部分":   {mixed, string(receipt), jwks, rudy.ReceiptIfPresent, unverified, ReasonReceiptPartial, mixed},
-		"只有文字":   {`[{"parts":[{"text":"x"}]}]`, string(receipt), jwks, rudy.ReceiptIfPresent, failed, ReasonReceiptInvalid, `[{"parts":[{"text":"x"}]}]`},
-		"格式不符":   {sole, `"x"`, jwks, "", failed, ReasonReceiptInvalid, data},
-		"空值":     {sole, `null`, jwks, "", failed, ReasonReceiptMissing, data},
-		"沒有公鑰":   {sole, string(receipt), `{"keys":[]}`, "", failed, ReasonReceiptInvalid, data},
-		"公鑰無法解析": {sole, string(receipt), `[`, "", unverified, ReasonKeysUnavailable, data},
+		"部分":     {mixed, string(receipt), jwks, "", failed, rudy.ReasonReceiptPartial, mixed},
+		"寬鬆部分":   {mixed, string(receipt), jwks, rudy.ReceiptIfPresent, unverified, rudy.ReasonReceiptPartial, mixed},
+		"只有文字":   {`[{"parts":[{"text":"x"}]}]`, string(receipt), jwks, rudy.ReceiptIfPresent, failed, rudy.ReasonReceiptInvalid, `[{"parts":[{"text":"x"}]}]`},
+		"格式不符":   {sole, `"x"`, jwks, "", failed, rudy.ReasonReceiptInvalid, data},
+		"空值":     {sole, `null`, jwks, "", failed, rudy.ReasonReceiptMissing, data},
+		"沒有公鑰":   {sole, string(receipt), `{"keys":[]}`, "", failed, rudy.ReasonReceiptInvalid, data},
+		"公鑰無法解析": {sole, string(receipt), `[`, "", unverified, rudy.ReasonKeysUnavailable, data},
 	} {
 		_, source := serve(t, func(_ int, w http.ResponseWriter, r *http.Request) {
 			if strings.HasSuffix(r.URL.Path, "jwks.json") {

@@ -25,9 +25,6 @@ type tasks interface {
 // run 選擇管道並核對成果。ctx 供回呼使用，op 標示內部的操作。
 func run(ctx context.Context, op *telemetry.Operation, source rudy.Source, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
 	result := a2a.NewResult(rudy.StatusNotSent)
-	if !opts.RemoteDeadline.IsZero() {
-		return result, &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "remote deadline is not supported"}
-	}
 	var client tasks
 	var err error
 	policy := source.ReceiptPolicy

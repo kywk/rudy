@@ -12,6 +12,7 @@ import (
 	"github.com/a2aproject/a2a-go/v2/a2aclient"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/transport"
 )
 
 // errIdle 只作為取消原因，用來區分閒置逾時與呼叫端取消。
@@ -55,7 +56,7 @@ func (c *Client) Subscribe(ctx, live context.Context, policy retry.Policy, targe
 func (c *Client) open(ctx, live context.Context, policy retry.Policy, protocol rudy.Protocol, base rudy.Result, send func(context.Context, a2aclient.Transport)) (*Stream, rudy.Status, error) {
 	live, cancel := context.WithCancelCause(live)
 	unhook := context.AfterFunc(ctx, func() { cancel(nil) })
-	request, ex := observe(live)
+	request, ex := observe(transport.Streaming(live))
 	ex.streaming = true
 	send(request, c.transport(protocol))
 	if ex.events == nil {

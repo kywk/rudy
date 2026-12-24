@@ -14,6 +14,7 @@ import (
 
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/transport"
 	sdk "github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/packages/ssestream"
@@ -62,7 +63,7 @@ func (c *Client) Stream(ctx context.Context, policy retry.Policy, protocol rudy.
 	defer func() { timer.stop() }()
 
 	sent := false
-	resp, err := c.open(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) {
+	resp, err := c.open(httptrace.WithClientTrace(transport.Streaming(ctx), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) {
 		sent = true
 		timer.active()
 	}}), protocol, req)

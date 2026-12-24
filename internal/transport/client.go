@@ -18,6 +18,19 @@ import (
 	"github.com/kywk/rudy/internal/transport/policy"
 )
 
+// 未設定 MaxResponseBytes 時的上限，以解壓後的位元組計算。
+const (
+	defaultLimit       = 32 << 20
+	defaultStreamLimit = 256 << 20
+)
+
+type streamingKey struct{}
+
+// Streaming 標示以此 context 送出的請求為事件串流。上限依請求決定，不採信回應的 Content-Type。
+func Streaming(ctx context.Context) context.Context {
+	return context.WithValue(ctx, streamingKey{}, true)
+}
+
 type client struct {
 	endpoint, proxy *url.URL
 	allow           []string
@@ -27,7 +40,7 @@ type client struct {
 	resolver        rudy.CredentialResolver
 	base            *http.Transport
 	timeout         time.Duration
-	limit           int64
+	limit           int64 // 零值採預設，負數不限制。
 }
 
 // New 不查 DNS 或讀取憑證。跨來源操作必須另建用戶端。
@@ -56,7 +69,7 @@ func New(s rudy.Source) (*http.Client, error) {
 	if cert := s.Runtime.ClientCertificate; cert != nil {
 		c.base.TLSClientConfig.Certificates = []tls.Certificate{*cert}
 	}
-	if t, ok := s.Runtime.Transport.(*http.Transport); ok {
+	if t := s.Runtime.Transport; t != nil {
 		c.base.DisableCompression = t.DisableCompression
 		c.base.MaxResponseHeaderBytes = t.MaxResponseHeaderBytes
 		c.base.ResponseHeaderTimeout = t.ResponseHeaderTimeout
@@ -167,8 +180,15 @@ func (c *client) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, rudy.EndpointDenied
 	}
 	resp.Request = req
-	if c.limit > 0 {
-		resp.Body = &limited{resp.Body, c.limit}
+	limit := c.limit
+	if limit == 0 {
+		limit = defaultLimit
+		if req.Context().Value(streamingKey{}) != nil {
+			limit = defaultStreamLimit
+		}
+	}
+	if limit > 0 {
+		resp.Body = &limited{resp.Body, limit}
 	}
 	return resp, nil
 }
@@ -183,7 +203,7 @@ func (l *limited) Read(p []byte) (int, error) {
 	if l.left < 0 {
 		return 0, rudy.InvalidResponse
 	}
-	if int64(len(p)) > l.left+1 {
+	if int64(len(p)) > l.left { // 不先加一，上限為最大整數時才不會溢位。
 		p = p[:l.left+1]
 	}
 	n, err := l.ReadCloser.Read(p)
