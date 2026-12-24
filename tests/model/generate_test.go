@@ -305,13 +305,13 @@ func TestOutputSchema(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name, text string
-		valid      bool
+		check      rudy.CheckResult
+		kind       rudy.ErrorKind // 零值表示沒有錯誤。
 	}{
-		{"有效 JSON", `{"ok":true}`, true},
-		// 結構驗證屬 RU-16，不符 schema 的有效 JSON 仍照常解析。
-		{"不符結構仍解析", `{"other":1}`, true},
-		{"非 JSON", secretReply, false},
-		{"截斷的 JSON", `{"ok":`, false},
+		{"符合", `{"ok":true}`, rudy.CheckResult{Status: rudy.Verified}, 0},
+		{"不符結構仍解析", `{"other":1}`, schemaMismatch, rudy.VerificationFailed},
+		{"非 JSON", secretReply, noUsableJSON, rudy.InvalidResponse},
+		{"截斷的 JSON", `{"ok":`, noUsableJSON, rudy.InvalidResponse},
 	}
 	each(t, func(t *testing.T, p protocol) {
 		for _, tc := range cases {
@@ -345,22 +345,15 @@ func TestOutputSchema(t *testing.T) {
 				}
 
 				assertStatus(t, resp.Status, rudy.StatusCompleted)
-				if resp.Verification.Schema.Status != rudy.Unverified {
-					t.Errorf("Verification.Schema = %q", resp.Verification.Schema.Status)
-				}
+				assertSchema(t, resp, err, tc.check, tc.kind)
 				if resp.Text != tc.text {
 					t.Errorf("Text = %q", resp.Text)
 				}
-				if !tc.valid {
-					assertKinds(t, err, rudy.InvalidResponse)
+				if tc.kind == rudy.InvalidResponse {
 					if len(resp.Data) != 0 {
 						t.Errorf("無效 JSON 不應填 Data: %q", resp.Data)
 					}
-					assertNoLeak(t, err)
 					return
-				}
-				if err != nil {
-					t.Fatal(err)
 				}
 				var gotData, wantData any
 				json.Unmarshal([]byte(tc.text), &wantData)
