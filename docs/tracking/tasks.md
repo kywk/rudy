@@ -1,6 +1,6 @@
 # Rudy 任務卡
 
-此處維護開發狀態。沿用 Q1～Q48，文件檢查 A00 獨立於產品驗收。P0、[P1](p1.md)、[P2](p2.md)、[P3](p3.md) 已結案，P5 的 [RU-16](p5-run.md)、[RU-17、RU-18](p5.md) 已完成。P4 的 [RU-13](corgi-rc1.md)、[RU-14](p4.md)、[RU-15](p4-tasks.md) 已完成。[RU-19](p5-candidate.md) 已交出候選版，[RU-20](p6.md#ru-20-結果) 已完成，[RU-21](p6.md#ru-21-結果) 已完成實作與驗收，待使用者決定合回 Bloodhound。詳見[驗收與交接](handoff/start.md)。
+此處維護開發狀態。沿用 Q1～Q48，文件檢查 A00 獨立於產品驗收。P0、[P1](p1.md)、[P2](p2.md)、[P3](p3.md) 已結案，P5 的 [RU-16](p5-run.md)、[RU-17、RU-18](p5.md) 已完成。P4 的 [RU-13](corgi-rc1.md)、[RU-14](p4.md)、[RU-15](p4-tasks.md) 已完成。[RU-19](p5-candidate.md) 已交出候選版，[RU-20](p6.md#ru-20-結果) 已完成，[RU-21](p6.md#ru-21-結果) 已合回 Bloodhound 本機 `main`。下一批為 [RU-22](#ru-22-v010-交付審查)。詳見[驗收與交接](handoff/start.md)。
 
 | 狀態 | 意義 |
 | --- | --- |
@@ -190,7 +190,7 @@
 
 ### RU-21 Bloodhound 首案導入與退役
 
-`active` · Bloodhound 整合 · [結果](p6.md#ru-21-結果)，待使用者決定合回 · 前置 [RU-19](#ru-19-組裝首個整合候選版) · A02、A10、A16、A17、A23
+`done` · Bloodhound 整合 · [結果](p6.md#ru-21-結果) · 前置 [RU-19](#ru-19-組裝首個整合候選版) · A02、A10、A16、A17、A23
 
 - **負責範圍**　Bloodhound 的模組依賴、`internal/ai/`、必要的 `internal/site/` 接點與原有測試。
 - 保留設定、憑證取得、判讀格式、讀權及持久化。用 Rudy 替換三管道通訊，比對 RU-04 基準，盤點在途任務。各管道等效後移除被取代的舊程式。
@@ -198,7 +198,7 @@
 
 ### RU-22 v0.1.0 交付審查
 
-`planned` · 發布整合 · 前置 [RU-20](#ru-20-隔離真實-gateway-驗收)、[RU-21](#ru-21-bloodhound-首案導入與退役) · A20、A21、A22、A23、A24
+`ready` · 發布整合 · 前置 [RU-20](#ru-20-隔離真實-gateway-驗收)、[RU-21](#ru-21-bloodhound-首案導入與退役) · A20、A21、A22、A23、A24
 
 - **負責範圍**　Rudy 版本清單、Changelog、範例與交付紀錄。
 - 核對 A01～A23 的同版證據，分列 A24。比對候選與交付內容，若有影響行為的差異先重驗。
