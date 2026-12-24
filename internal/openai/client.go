@@ -74,16 +74,10 @@ func (c *Client) Generate(ctx context.Context, protocol rudy.Protocol, req Reque
 	if err != nil {
 		return NewReply(undelivered(sent, resp)), err
 	}
-	var reply Reply
 	if protocol == rudy.ChatCompletions {
-		reply, err = decodeChat(body, resp)
-	} else {
-		reply, err = decodeResponse(body, resp, NewReply(rudy.StatusUnknown))
+		return decodeChat(body, resp)
 	}
-	if err == nil {
-		err = reply.structure(req, resp)
-	}
-	return reply, err
+	return decodeResponse(body, resp, NewReply(rudy.StatusUnknown))
 }
 
 // undelivered 依送件證據決定沒有取得回覆時的狀態。

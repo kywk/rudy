@@ -8,6 +8,7 @@ import (
 
 	sdk "github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/kywk/rudy"
+	"github.com/kywk/rudy/internal/validation"
 )
 
 // Validate 在取得憑證與連線前核對請求。
@@ -27,9 +28,8 @@ func Validate(req rudy.Request) error {
 		return invalid("input is required")
 	}
 	if len(req.OutputSchema) != 0 {
-		var schema map[string]json.RawMessage
-		if json.Unmarshal(req.OutputSchema, &schema) != nil || schema == nil {
-			return invalid("output schema must be a JSON object")
+		if _, err := validation.Object(req.OutputSchema); err != nil {
+			return invalid("output schema cannot be compiled")
 		}
 	}
 	for _, a := range req.Attachments {

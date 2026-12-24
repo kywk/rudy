@@ -27,6 +27,9 @@ const CodeMessageNotFound = "message_not_found"
 func (c *Client) Send(ctx context.Context, req rudy.Request) (rudy.Result, error) {
 	op := telemetry.Start(ctx, c.source, "send")
 	result, err := c.send(op.Context, req)
+	if err == nil {
+		result, err = rudy.VerifyOutput(result, req.OutputSchema)
+	}
 	op.End(req.RequestID, result, err)
 	return result, err
 }
@@ -36,6 +39,9 @@ func (c *Client) Send(ctx context.Context, req rudy.Request) (rudy.Result, error
 func (c *Client) Stream(ctx context.Context, req rudy.Request, opts rudy.RunOptions) (rudy.Result, error) {
 	op := telemetry.Start(ctx, c.source, "stream")
 	result, err := c.sendStream(ctx, op.Context, req, opts)
+	if err == nil {
+		result, err = rudy.VerifyOutput(result, req.OutputSchema)
+	}
 	op.End(req.RequestID, result, err)
 	return result, err
 }

@@ -31,6 +31,9 @@ func (c *Client) prepare(ctx context.Context, req rudy.Request, streaming bool) 
 	if err := a2a.Validate(req); err != nil {
 		return target, err
 	}
+	if c.source.ReceiptPolicy == rudy.ReceiptRequired {
+		return target, &rudy.Error{Kind: rudy.UnsupportedCapability, Reason: "agent receipts cannot be verified"}
+	}
 	card := c.card.Load()
 	if card == nil && (streaming || c.source.Protocol == "" || c.source.CardTrust != rudy.CardTrust{}) {
 		var err error
@@ -83,5 +86,30 @@ func (c *Client) settle(result rudy.Result, err error, target rudy.Target, req r
 		_, err = retry.LostResponse(record, err)
 	}
 	result.Task = &record
+	return result, err
+}
+
+// markReceipt 依政策標示已完成的結果。A2A 1.0 沒有標準回條，不會標為已驗證。
+func (c *Client) markReceipt(result rudy.Result) rudy.Result {
+	if result.Status != rudy.StatusCompleted {
+		return result
+	}
+	check := rudy.CheckResult{Status: rudy.Unverified, Reason: rudy.ReasonReceiptMissing}
+	switch c.source.ReceiptPolicy {
+	case rudy.ReceiptRequired:
+		check.Status = rudy.VerificationFailedStatus
+	case rudy.ReceiptDisabled:
+		check.Reason = rudy.ReasonReceiptDisabled
+	}
+	result.Verification.Status, result.Verification.Reason, result.Verification.Receipt = check.Status, check.Reason, check
+	return result
+}
+
+// verify 標示回條並驗證結構化成果。
+func (c *Client) verify(result rudy.Result, err error, req rudy.Request) (rudy.Result, error) {
+	result = c.markReceipt(result)
+	if err == nil {
+		result, err = rudy.VerifyOutput(result, req.OutputSchema)
+	}
 	return result, err
 }

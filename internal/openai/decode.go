@@ -105,18 +105,6 @@ func (r *Reply) finishChat(resp *http.Response) error {
 	return invalidResponse(resp, "")
 }
 
-// structure 在要求結構化輸出時填入 Data。拒答與工具要求沒有結構化內容。
-func (r *Reply) structure(req Request, resp *http.Response) error {
-	if len(req.Schema) == 0 || r.Refusal != "" || len(r.ToolCalls) != 0 {
-		return nil
-	}
-	if !json.Valid([]byte(r.Text)) {
-		return invalidResponse(resp, "")
-	}
-	r.Data = json.RawMessage(r.Text)
-	return nil
-}
-
 type responseReply struct {
 	ID     string `json:"id"`
 	Model  string `json:"model"`

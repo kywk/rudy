@@ -10,6 +10,7 @@ import (
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
+	"github.com/kywk/rudy/internal/validation"
 	sdk "github.com/whippet/corgi/sdks/go"
 )
 
@@ -56,11 +57,44 @@ func (c *Client) prepare(ctx context.Context, req rudy.Request, streaming bool) 
 	if err != nil {
 		return submission{}, err
 	}
+	if err := checkInput(resolved.Agent.InputSchema, fields["message"]); err != nil {
+		return submission{}, err
+	}
 	body := make(sdk.Object, len(fields))
 	for name, value := range fields {
 		body[name] = value
 	}
 	return submission{req, resolved.Target, published(resolved.Target), body}, nil
+}
+
+// checkInput 以業務契約驗證 Gateway 將交給 Agent 的任務輸入。Gateway 只公布契約，不驗證。
+func checkInput(contract, message json.RawMessage) error {
+	if contract == nil {
+		return nil
+	}
+	schema, err := validation.Compile(contract)
+	if err != nil {
+		return refused(rudy.UnsupportedCapability, "business contract cannot be compiled")
+	}
+	var in struct {
+		Parts json.RawMessage `json:"parts"`
+	}
+	var parts []map[string]json.RawMessage
+	if json.Unmarshal(message, &in) != nil || json.Unmarshal(in.Parts, &parts) != nil {
+		return rudy.InvalidRequest
+	}
+	input := slices.Concat([]byte(`{"parts":`), in.Parts, []byte(`}`))
+	if len(parts) == 1 {
+		if data, ok := parts[0]["data"]; ok {
+			input = data
+		} else {
+			input = slices.Concat([]byte(`{"text":`), parts[0]["text"], []byte(`}`))
+		}
+	}
+	if schema.Check(input) != nil {
+		return &rudy.Error{Kind: rudy.InvalidRequest, SourceCode: CodeInputMismatch, Reason: "input does not match business contract"}
+	}
+	return nil
 }
 
 // accepts 的類型規則同直連 Agent，另以 application/octet-stream 表示接受任何類型。
