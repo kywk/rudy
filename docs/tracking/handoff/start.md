@@ -10,7 +10,7 @@
 
 ## 待使用者決定
 
-Bloodhound 何時升級到 `v0.1.1` 與部署。升級時，`tests/rudy/check.sh` 只接受候選版號的檢查須一併調整。
+Bloodhound 何時升級到 `v0.1.2` 與部署。升級時，`tests/rudy/check.sh` 只接受候選版號的檢查須一併調整。
 
 ## 接手基準
 

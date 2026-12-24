@@ -1,6 +1,6 @@
 # 模組設計、發布與升級
 
-Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件記錄第一版的設計與驗證要求。目前版本為 v0.1.1，內容見[變更紀錄](../CHANGELOG.md)。P0 的合成測試結果只適用於已驗證的相依樣本。
+Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件記錄第一版的設計與驗證要求。目前版本為 v0.1.2，內容見[變更紀錄](../CHANGELOG.md)。P0 的合成測試結果只適用於已驗證的相依樣本。
 
 ## 模組與套件
 
@@ -72,8 +72,8 @@ bash scripts/isolated.sh RU-19 local-01 bash tests/candidate/check.sh <完整提
 `cmd/rudy-upgrade` 準備變更並彙整結果，與執行期 SDK 分離，各消費端保留合併與部署權。在 Rudy 原始碼目錄執行，支援 macOS 與 Linux：
 
 ```sh
-go run ./cmd/rudy-upgrade inventory -config projects.json -out <新目錄> -rudy v0.1.1
-go run ./cmd/rudy-upgrade prepare -config projects.json -out <新目錄> -rudy v0.1.1
+go run ./cmd/rudy-upgrade inventory -config projects.json -out <新目錄> -rudy v0.1.2
+go run ./cmd/rudy-upgrade prepare -config projects.json -out <新目錄> -rudy v0.1.2
 ```
 
 先用 `inventory` 查看版本差異與阻礙，再用 `prepare` 更新並執行回歸。設定檔列出各專案的儲存庫、模組與檢查命令，格式與各項規則見[介面約定](tracking/p7.md#ru-23-介面約定)。檢查命令會實際執行，工具不是沙箱，只列入可信任的命令。
