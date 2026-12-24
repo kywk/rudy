@@ -19,12 +19,13 @@
 - 所有命令都在工作樹根目錄，透過 [`scripts/isolated.sh`](../scripts/isolated.sh) 執行，快取與產物會放在 `~/workspace/tests/rudy/<卡號>/<批號>/`。
 - 隔離環境不會自動切換 Go 版本，執行前須將要驗證的 Go 放在 `PATH` 最前方。
 
-在既有的 Rudy 儲存庫建立工作樹：
+從儲存庫建立工作樹。沒有儲存庫時，先執行 `git clone https://github.com/kywk/rudy`。查核或協助升級時使用已發布的標籤：
 
 ```sh
 mkdir -p ~/workspace/worktrees/rudy
-git worktree add -b release/v0.1.3 ~/workspace/worktrees/rudy/v013 main
-cd ~/workspace/worktrees/rudy/v013
+git fetch origin --tags
+git worktree add --detach ~/workspace/worktrees/rudy/check v0.1.2
+cd ~/workspace/worktrees/rudy/check
 ```
 
 切換 Go 版本。工具鏈同樣下載到 `~/workspace/`：
@@ -52,7 +53,14 @@ use_go 1.26.0
 
 ### 發布前
 
-1. **建立分支**　依[準備環境](#準備環境)從 `main` 建立工作樹，分支名稱用 `release/v0.1.3`。分支與標籤同名時，Git 會優先採用標籤，合併時可能取錯對象。
+1. **建立分支**　從最新的遠端 `main` 建立工作樹，分支名稱用 `release/v0.1.3`。分支與標籤同名時，Git 會優先採用標籤，合併時可能取錯對象。
+
+    ```sh
+    git fetch origin
+    git worktree add --no-track -b release/v0.1.3 ~/workspace/worktrees/rudy/v013 origin/main
+    cd ~/workspace/worktrees/rudy/v013
+    ```
+
 2. **更新內容**　提交前改好[變更紀錄](../CHANGELOG.md)、`README.md` 的安裝指令、[release.md](release.md) 的目前版本與升級指令。標籤包含的文件之後無法修改。變更紀錄須列出相容性影響、升級步驟，以及 Go、協定與 Corgi SDK 的版本變動。
 3. **驗證程式**　依[版本表](#準備環境)以三個 Go 版本執行，各用不同批號。逐版執行全部測試，因為同時跑多份 `tests/corgi` 會耗盡本機臨時埠。
 
@@ -81,19 +89,20 @@ use_go 1.26.0
 
 ### 推送與標記
 
-預演後若有任何新提交，須重跑預演。在簽出 `main` 的工作樹執行下列命令，`main` 與標籤會一起推送，任一方被拒絕時兩者都不更新：
+預演後若有任何新提交，須重跑預演。在發布工作樹執行下列命令，`main` 與標籤會一起推送，任一方被拒絕時兩者都不更新：
 
 ```sh
 rev=<預演通過的完整提交>
-test "$(git branch --show-current)" = main &&
-git pull --ff-only origin main &&
-git merge --ff-only refs/heads/release/v0.1.3 &&
-test "$(git rev-parse HEAD)" = "$rev" &&
+git fetch origin &&
+git merge-base --is-ancestor origin/main "$rev" &&
 git tag -a v0.1.3 -m "Rudy v0.1.3" "$rev" &&
-git push --atomic origin refs/heads/main refs/tags/v0.1.3
+git push --atomic origin "${rev}:refs/heads/main" refs/tags/v0.1.3
 ```
 
-任一步失敗就停止，不要單獨執行後面的命令。推送被拒絕時，先確認遠端沒有該標籤，再以 `git tag -d v0.1.3` 刪除本機標籤，更新發布分支並重跑預演。
+任一步失敗就停止，不要單獨執行後面的命令。`${rev}` 的大括號不可省略，否則 zsh 會改變內容。
+
+- **遠端 `main` 已前進**　`merge-base` 會失敗。將遠端 `main` 併入發布分支，重跑驗證與預演，再重新執行。
+- **推送被拒絕**　以 `git ls-remote --tags origin v0.1.3` 查詢。沒有輸出時，以 `git tag -d v0.1.3` 刪除本機標籤後重試。遠端已有該標籤時停止，改用下一個版號。
 
 ### 發布後
 
@@ -103,9 +112,10 @@ git push --atomic origin refs/heads/main refs/tags/v0.1.3
 bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3 "$rev" "h1:<預演的校驗值>"
 ```
 
-通過後，在本文件的版本表與該版紀錄補上結果，並通知消費端。最後只清理這次建立的項目：
+通過後，在本文件的版本表與該版紀錄補上結果，並通知消費端。最後回到主要工作樹更新 `main`，只清理這次建立的項目：
 
 ```sh
+git switch main && git pull --ff-only origin main
 git worktree remove ~/workspace/worktrees/rudy/v013
 git branch -d release/v0.1.3
 chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/release
@@ -138,7 +148,7 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 
 ## 協助消費端升級
 
-1. 依[批次升級](release.md#跨專案批次升級)準備設定檔，先執行 `inventory`，再執行 `prepare`。兩次使用不同的輸出目錄。`PATH` 中的 Go 須符合所有專案的最低版本：
+1. 依[批次升級](release.md#跨專案批次升級)準備設定檔，先執行 `inventory`，再執行 `prepare`。兩次使用不同的輸出目錄。`PATH` 中的 Go 須符合所有專案的最低版本。隔離環境不讀取 `go env -w` 的設定，私有代理等設定須以環境變數提供：
 
     ```sh
     bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade inventory -config <設定檔> -out <盤點目錄> -rudy v0.1.3
@@ -158,8 +168,8 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 | `blocked`，`legacy_corgi_path` | 將舊的 Corgi SDK 匯入路徑改為 `github.com/kywk/corgi/sdks/go` |
 | `blocked`，`downgrade` | 目標版本低於現用版本，確認指定的版號 |
 | `failed`，`checks_failed` | 比較升級前後的結果。升級前就失敗的檢查屬原有問題，其餘對照變更紀錄 |
-| `failed`，`version_mismatch` | 更新後實際採用的版本與指定不同。比對報告的版本表，找出拉高版本的相依 |
-| `failed`，`prepare_failed` | 指定的提交、模組或檢查目錄不存在，或無法建立副本。修正設定檔 |
+| `failed`，`version_mismatch` | 更新後實際採用的版本與指定不同。比對報告的版本表，找出拉高版本的相依。模組沒有程式引用 Rudy 時也會發生，確認是否仍需要這個相依 |
+| `failed`，`prepare_failed` | 無法準備副本，例如提交、模組或目錄不存在，或 `go.mod` 無法讀取。依原因訊息處理 |
 | `failed`，`update_failed` | `go get`、`go mod tidy` 或重建 `vendor` 失敗。查看 `<out>/<專案>/logs/` |
 | `failed`，`interrupted` | 執行中斷，該案尚未完成。重跑 |
 
@@ -188,7 +198,7 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 
 `errors.Is(err, rudy.UnknownOutcome)` 成立時，來源可能已經執行。**不要直接重送。**
 
-1. Agent 與 Corgi 保留 `Result.Task`，內含來源、目的地與訊息識別碼。模型呼叫沒有任務紀錄，保留自己的 `RequestID` 與錯誤中的追蹤識別碼。
+1. Agent 與 Corgi 保留 `Result.Task`，內含來源、目的地與訊息識別碼。模型呼叫沒有任務紀錄，保留自己的 `RequestID` 與 `MessageID`，有追蹤識別碼時一併保留。
 2. 有任務識別碼時，用原來源的 `Get` 或 `Wait` 接續。
 3. 沒有任務識別碼時，Corgi 使用 `Recover`，外部 Agent 與模型沒有共用的查回方式，由來源的管理者依保留的識別碼查核。
 4. 查無紀錄仍不代表來源未執行。是否重新派工由消費端依業務規則決定，並使用新的訊息識別碼。
