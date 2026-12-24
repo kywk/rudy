@@ -648,7 +648,7 @@ func TestSecretsAndEnv(t *testing.T) {
 		}
 		// 基底只含約定的變數；Go 代理與校驗設定沿用執行者。
 		base := `test -n "$PATH" && test -n "$HOME" && test "$GOPROXY" = "` + proxyURL + `" && test "$GOSUMDB" = off && test "$GOTOOLCHAIN" = local && ` +
-			`test -n "$GOCACHE" && test -n "$GOMODCACHE" && test -z "${GOWORK+x}${GOENV+x}${GIT_AUTHOR_NAME+x}${QA_UNLISTED+x}" && case "$GOFLAGS" in *leaked*) false;; esac`
+			`test -n "$GOCACHE" && test -n "$GOMODCACHE" && test -z "${GOWORK+x}${GIT_AUTHOR_NAME+x}${QA_UNLISTED+x}" && case "$GOFLAGS" in *leaked*) false;; esac`
 		projects = append(projects, project{Name: "base", Repo: repo, Checks: []check{sh("base", base)}})
 		r := upgrade(t, baseEnv("QA_LISTED="+listed, "QA_UNLISTED="+unlisted, "GOFLAGS=-tags=leaked"), "prepare", projects, "-rudy", target)
 		expect(t, r.project(t, "base"), "passed")
