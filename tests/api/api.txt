@@ -1,0 +1,492 @@
+# Rudy 的公開介面清單，由 tests/api 產生，請勿手動修改。
+# 介面調整經核准後，在儲存庫根目錄以下列命令更新，並逐行檢查差異：
+#   go test ./tests/api -run TestAPI -update
+pkg github.com/kywk/rudy, const A2AHTTPJSON Protocol = "a2a_http_json"
+pkg github.com/kywk/rudy, const A2AJSONRPC Protocol = "a2a_json_rpc"
+pkg github.com/kywk/rudy, const AuthenticationFailed ErrorKind = 3
+pkg github.com/kywk/rudy, const CapabilityFileInput Capability = "file_input"
+pkg github.com/kywk/rudy, const CapabilityImageInput Capability = "image_input"
+pkg github.com/kywk/rudy, const CapabilityJSONObject Capability = "json_object"
+pkg github.com/kywk/rudy, const CapabilityJSONSchema Capability = "json_schema"
+pkg github.com/kywk/rudy, const CapabilityStreaming Capability = "streaming"
+pkg github.com/kywk/rudy, const CapabilityTools Capability = "tools"
+pkg github.com/kywk/rudy, const ChatCompletions Protocol = "chat_completions"
+pkg github.com/kywk/rudy, const EndpointDenied ErrorKind = 5
+pkg github.com/kywk/rudy, const Estimated Provenance = "estimated"
+pkg github.com/kywk/rudy, const EventArtifact EventKind = "artifact"
+pkg github.com/kywk/rudy, const EventProtocol EventKind = "protocol"
+pkg github.com/kywk/rudy, const EventTaskStatus EventKind = "task_status"
+pkg github.com/kywk/rudy, const EventTextDelta EventKind = "text_delta"
+pkg github.com/kywk/rudy, const EventToolCallDelta EventKind = "tool_call_delta"
+pkg github.com/kywk/rudy, const EventUsage EventKind = "usage"
+pkg github.com/kywk/rudy, const InvalidConfig ErrorKind = 1
+pkg github.com/kywk/rudy, const InvalidRequest ErrorKind = 2
+pkg github.com/kywk/rudy, const InvalidResponse ErrorKind = 11
+pkg github.com/kywk/rudy, const PermissionDenied ErrorKind = 4
+pkg github.com/kywk/rudy, const QuotaExceeded ErrorKind = 8
+pkg github.com/kywk/rudy, const RateLimited ErrorKind = 7
+pkg github.com/kywk/rudy, const ReasonKeysUnavailable untyped string = "receipt_keys_unavailable"
+pkg github.com/kywk/rudy, const ReasonOutputInvalid untyped string = "invalid_output"
+pkg github.com/kywk/rudy, const ReasonOutputMismatch untyped string = "output_schema_mismatch"
+pkg github.com/kywk/rudy, const ReasonReceiptDisabled untyped string = "receipt_disabled"
+pkg github.com/kywk/rudy, const ReasonReceiptInvalid untyped string = "invalid_receipt"
+pkg github.com/kywk/rudy, const ReasonReceiptMissing untyped string = "receipt_missing"
+pkg github.com/kywk/rudy, const ReasonReceiptPartial untyped string = "receipt_partial"
+pkg github.com/kywk/rudy, const ReceiptDisabled ReceiptPolicy = "disabled"
+pkg github.com/kywk/rudy, const ReceiptIfPresent ReceiptPolicy = "if_present"
+pkg github.com/kywk/rudy, const ReceiptRequired ReceiptPolicy = "required"
+pkg github.com/kywk/rudy, const Reported Provenance = "reported"
+pkg github.com/kywk/rudy, const Responses Protocol = "responses"
+pkg github.com/kywk/rudy, const SourceAgent SourceKind = "agent"
+pkg github.com/kywk/rudy, const SourceCorgi SourceKind = "corgi"
+pkg github.com/kywk/rudy, const SourceModel SourceKind = "model"
+pkg github.com/kywk/rudy, const StatusAccepted Status = "accepted"
+pkg github.com/kywk/rudy, const StatusCancelled Status = "cancelled"
+pkg github.com/kywk/rudy, const StatusCompleted Status = "completed"
+pkg github.com/kywk/rudy, const StatusFailed Status = "failed"
+pkg github.com/kywk/rudy, const StatusNotSent Status = "not_sent"
+pkg github.com/kywk/rudy, const StatusRejected Status = "rejected"
+pkg github.com/kywk/rudy, const StatusUnknown Status = "unknown"
+pkg github.com/kywk/rudy, const Timeout ErrorKind = 9
+pkg github.com/kywk/rudy, const Unavailable ErrorKind = 10
+pkg github.com/kywk/rudy, const Unknown Provenance = "unknown"
+pkg github.com/kywk/rudy, const UnknownOutcome ErrorKind = 13
+pkg github.com/kywk/rudy, const UnsupportedCapability ErrorKind = 6
+pkg github.com/kywk/rudy, const Unverified VerificationStatus = "unverified"
+pkg github.com/kywk/rudy, const VerificationFailed ErrorKind = 12
+pkg github.com/kywk/rudy, const VerificationFailedStatus VerificationStatus = "failed"
+pkg github.com/kywk/rudy, const Verified VerificationStatus = "verified"
+pkg github.com/kywk/rudy, func VerifyOutput(result Result, schema encoding/json.RawMessage) (Result, error)
+pkg github.com/kywk/rudy, method (*Error) Error() string
+pkg github.com/kywk/rudy, method (*Error) Unwrap() error
+pkg github.com/kywk/rudy, method (EnvResolver) Resolve(ctx context.Context, ref string) (string, error)
+pkg github.com/kywk/rudy, method (ErrorKind) Error() string
+pkg github.com/kywk/rudy, method (MemoryResolver) Resolve(ctx context.Context, ref string) (string, error)
+pkg github.com/kywk/rudy, method (Source) Validate() error
+pkg github.com/kywk/rudy, type Attachment struct (comparable=false)
+pkg github.com/kywk/rudy, type Attachment struct, field Data []byte
+pkg github.com/kywk/rudy, type Attachment struct, field MediaType string
+pkg github.com/kywk/rudy, type Attachment struct, field Name string
+pkg github.com/kywk/rudy, type Capability string
+pkg github.com/kywk/rudy, type CardTrust struct (comparable=true)
+pkg github.com/kywk/rudy, type CardTrust struct, field Digest string
+pkg github.com/kywk/rudy, type CardTrust struct, field SigningKeyRef string
+pkg github.com/kywk/rudy, type CardTrust struct, field URL string
+pkg github.com/kywk/rudy, type CheckResult struct (comparable=true)
+pkg github.com/kywk/rudy, type CheckResult struct, field Reason string
+pkg github.com/kywk/rudy, type CheckResult struct, field Status VerificationStatus
+pkg github.com/kywk/rudy, type CorgiConfig struct (comparable=true)
+pkg github.com/kywk/rudy, type CorgiConfig struct, field Alias string
+pkg github.com/kywk/rudy, type CorgiConfig struct, field ExternalProjectID string
+pkg github.com/kywk/rudy, type CorgiConfig struct, field ParentProjectID string
+pkg github.com/kywk/rudy, type CorgiConfig struct, field ProjectID string
+pkg github.com/kywk/rudy, type CredentialResolver interface
+pkg github.com/kywk/rudy, type CredentialResolver interface, method Resolve(ctx context.Context, ref string) (string, error)
+pkg github.com/kywk/rudy, type EnvResolver struct (comparable=true)
+pkg github.com/kywk/rudy, type Error struct (comparable=true)
+pkg github.com/kywk/rudy, type Error struct, field HTTPStatus int
+pkg github.com/kywk/rudy, type Error struct, field Kind ErrorKind
+pkg github.com/kywk/rudy, type Error struct, field Reason string
+pkg github.com/kywk/rudy, type Error struct, field RetryAfter *time.Duration
+pkg github.com/kywk/rudy, type Error struct, field SourceCode string
+pkg github.com/kywk/rudy, type Error struct, field TraceID string
+pkg github.com/kywk/rudy, type ErrorKind uint8
+pkg github.com/kywk/rudy, type Event struct (comparable=false)
+pkg github.com/kywk/rudy, type Event struct, field Kind EventKind
+pkg github.com/kywk/rudy, type Event struct, field ProtocolEvent string
+pkg github.com/kywk/rudy, type Event struct, field Raw []byte
+pkg github.com/kywk/rudy, type Event struct, field RequestID string
+pkg github.com/kywk/rudy, type Event struct, field Status Status
+pkg github.com/kywk/rudy, type Event struct, field TaskID string
+pkg github.com/kywk/rudy, type Event struct, field TextDelta string
+pkg github.com/kywk/rudy, type Event struct, field ToolCall *ToolCallDelta
+pkg github.com/kywk/rudy, type Event struct, field Usage *Usage
+pkg github.com/kywk/rudy, type EventKind string
+pkg github.com/kywk/rudy, type Input struct (comparable=false)
+pkg github.com/kywk/rudy, type Input struct, field JSON encoding/json.RawMessage
+pkg github.com/kywk/rudy, type Input struct, field Text string
+pkg github.com/kywk/rudy, type Measurement struct, field Source Provenance
+pkg github.com/kywk/rudy, type Measurement struct, field Value *T
+pkg github.com/kywk/rudy, type Measurement[T any] struct (comparable=true)
+pkg github.com/kywk/rudy, type MemoryResolver map[string]string
+pkg github.com/kywk/rudy, type Money struct (comparable=true)
+pkg github.com/kywk/rudy, type Money struct, field Amount string
+pkg github.com/kywk/rudy, type Money struct, field Currency string
+pkg github.com/kywk/rudy, type NetworkPolicy struct (comparable=false)
+pkg github.com/kywk/rudy, type NetworkPolicy struct, field Allowlist []string
+pkg github.com/kywk/rudy, type NetworkPolicy struct, field Headers net/http.Header
+pkg github.com/kywk/rudy, type NetworkPolicy struct, field MaxResponseBytes int64
+pkg github.com/kywk/rudy, type NetworkPolicy struct, field PinnedAddress string
+pkg github.com/kywk/rudy, type NetworkPolicy struct, field PrivateHTTPEndpoints []string
+pkg github.com/kywk/rudy, type NetworkPolicy struct, field ProxyURL string
+pkg github.com/kywk/rudy, type Observation struct (comparable=true)
+pkg github.com/kywk/rudy, type Observation struct, field Duration time.Duration
+pkg github.com/kywk/rudy, type Observation struct, field ErrorKind ErrorKind
+pkg github.com/kywk/rudy, type Observation struct, field Failed bool
+pkg github.com/kywk/rudy, type Observation struct, field Kind SourceKind
+pkg github.com/kywk/rudy, type Observation struct, field Operation string
+pkg github.com/kywk/rudy, type Observation struct, field OutcomeUnknown bool
+pkg github.com/kywk/rudy, type Observation struct, field RequestID string
+pkg github.com/kywk/rudy, type Observation struct, field Retries int
+pkg github.com/kywk/rudy, type Observation struct, field SourceID string
+pkg github.com/kywk/rudy, type Observation struct, field Status Status
+pkg github.com/kywk/rudy, type Observation struct, field TaskID string
+pkg github.com/kywk/rudy, type Observation struct, field Usage Usage
+pkg github.com/kywk/rudy, type Observation struct, field Verification VerificationStatus
+pkg github.com/kywk/rudy, type Observer interface
+pkg github.com/kywk/rudy, type Observer interface, method Observe(context.Context, Observation)
+pkg github.com/kywk/rudy, type Protocol string
+pkg github.com/kywk/rudy, type Provenance string
+pkg github.com/kywk/rudy, type ReceiptPolicy string
+pkg github.com/kywk/rudy, type Request struct (comparable=false)
+pkg github.com/kywk/rudy, type Request struct, field Attachments []Attachment
+pkg github.com/kywk/rudy, type Request struct, field Input Input
+pkg github.com/kywk/rudy, type Request struct, field Instruction string
+pkg github.com/kywk/rudy, type Request struct, field MessageID string
+pkg github.com/kywk/rudy, type Request struct, field Metadata map[string]encoding/json.RawMessage
+pkg github.com/kywk/rudy, type Request struct, field OutputSchema encoding/json.RawMessage
+pkg github.com/kywk/rudy, type Request struct, field RequestID string
+pkg github.com/kywk/rudy, type Result struct (comparable=false)
+pkg github.com/kywk/rudy, type Result struct, field Data encoding/json.RawMessage
+pkg github.com/kywk/rudy, type Result struct, field Metadata map[string]encoding/json.RawMessage
+pkg github.com/kywk/rudy, type Result struct, field RawOutput []byte
+pkg github.com/kywk/rudy, type Result struct, field Receipt []byte
+pkg github.com/kywk/rudy, type Result struct, field Status Status
+pkg github.com/kywk/rudy, type Result struct, field Task *TaskRecord
+pkg github.com/kywk/rudy, type Result struct, field TaskID string
+pkg github.com/kywk/rudy, type Result struct, field Text string
+pkg github.com/kywk/rudy, type Result struct, field Usage Usage
+pkg github.com/kywk/rudy, type Result struct, field Verification Verification
+pkg github.com/kywk/rudy, type RunOptions struct (comparable=false)
+pkg github.com/kywk/rudy, type RunOptions struct, field OnEvent func(context.Context, Event) error
+pkg github.com/kywk/rudy, type RunOptions struct, field OnTask func(context.Context, TaskRecord) error
+pkg github.com/kywk/rudy, type Runner interface
+pkg github.com/kywk/rudy, type Runner interface, method Run(context.Context, Source, Request, RunOptions) (Result, error)
+pkg github.com/kywk/rudy, type Runtime struct (comparable=true)
+pkg github.com/kywk/rudy, type Runtime struct, field ClientCertificate *crypto/tls.Certificate
+pkg github.com/kywk/rudy, type Runtime struct, field Credentials CredentialResolver
+pkg github.com/kywk/rudy, type Runtime struct, field Observer Observer
+pkg github.com/kywk/rudy, type Runtime struct, field RootCAs *crypto/x509.CertPool
+pkg github.com/kywk/rudy, type Runtime struct, field Transport *net/http.Transport
+pkg github.com/kywk/rudy, type Source struct (comparable=false)
+pkg github.com/kywk/rudy, type Source struct, field APIKeyHeader string
+pkg github.com/kywk/rudy, type Source struct, field Capabilities []Capability
+pkg github.com/kywk/rudy, type Source struct, field CardTrust CardTrust
+pkg github.com/kywk/rudy, type Source struct, field Corgi *CorgiConfig
+pkg github.com/kywk/rudy, type Source struct, field CredentialRef string
+pkg github.com/kywk/rudy, type Source struct, field Endpoint string
+pkg github.com/kywk/rudy, type Source struct, field ID string
+pkg github.com/kywk/rudy, type Source struct, field Kind SourceKind
+pkg github.com/kywk/rudy, type Source struct, field MaxReadRetries *int
+pkg github.com/kywk/rudy, type Source struct, field Model string
+pkg github.com/kywk/rudy, type Source struct, field Network NetworkPolicy
+pkg github.com/kywk/rudy, type Source struct, field Protocol Protocol
+pkg github.com/kywk/rudy, type Source struct, field ReceiptPolicy ReceiptPolicy
+pkg github.com/kywk/rudy, type Source struct, field Runtime Runtime `json:"-"`
+pkg github.com/kywk/rudy, type Source struct, field Timeouts Timeouts
+pkg github.com/kywk/rudy, type Source struct, field Version string
+pkg github.com/kywk/rudy, type SourceKind string
+pkg github.com/kywk/rudy, type Status string
+pkg github.com/kywk/rudy, type StopEvidence struct (comparable=true)
+pkg github.com/kywk/rudy, type StopEvidence struct, field CancelAccepted *bool
+pkg github.com/kywk/rudy, type StopEvidence struct, field ProcessStopped *bool
+pkg github.com/kywk/rudy, type StopEvidence struct, field ResourcesReleased *bool
+pkg github.com/kywk/rudy, type Target struct (comparable=true)
+pkg github.com/kywk/rudy, type Target struct, field AgentID string
+pkg github.com/kywk/rudy, type Target struct, field Alias string
+pkg github.com/kywk/rudy, type Target struct, field Endpoint string
+pkg github.com/kywk/rudy, type Target struct, field Gateway string
+pkg github.com/kywk/rudy, type Target struct, field Kind SourceKind
+pkg github.com/kywk/rudy, type Target struct, field ProjectID string
+pkg github.com/kywk/rudy, type Target struct, field Protocol Protocol
+pkg github.com/kywk/rudy, type Target struct, field Tenant string
+pkg github.com/kywk/rudy, type TaskRecord struct (comparable=true)
+pkg github.com/kywk/rudy, type TaskRecord struct, field MessageID string
+pkg github.com/kywk/rudy, type TaskRecord struct, field RequestID string
+pkg github.com/kywk/rudy, type TaskRecord struct, field SourceID string
+pkg github.com/kywk/rudy, type TaskRecord struct, field SourceVersion string
+pkg github.com/kywk/rudy, type TaskRecord struct, field Status Status
+pkg github.com/kywk/rudy, type TaskRecord struct, field Stop StopEvidence
+pkg github.com/kywk/rudy, type TaskRecord struct, field Target Target
+pkg github.com/kywk/rudy, type TaskRecord struct, field TaskID string
+pkg github.com/kywk/rudy, type Timeouts struct (comparable=true)
+pkg github.com/kywk/rudy, type Timeouts struct, field Connect time.Duration
+pkg github.com/kywk/rudy, type Timeouts struct, field Discover time.Duration
+pkg github.com/kywk/rudy, type Timeouts struct, field Inference time.Duration
+pkg github.com/kywk/rudy, type Timeouts struct, field Query time.Duration
+pkg github.com/kywk/rudy, type Timeouts struct, field Send time.Duration
+pkg github.com/kywk/rudy, type Timeouts struct, field StreamIdle time.Duration
+pkg github.com/kywk/rudy, type Timeouts struct, field Wait time.Duration
+pkg github.com/kywk/rudy, type ToolCallDelta struct (comparable=true)
+pkg github.com/kywk/rudy, type ToolCallDelta struct, field Arguments string
+pkg github.com/kywk/rudy, type ToolCallDelta struct, field ID string
+pkg github.com/kywk/rudy, type ToolCallDelta struct, field Index int
+pkg github.com/kywk/rudy, type ToolCallDelta struct, field Name string
+pkg github.com/kywk/rudy, type Usage struct (comparable=true)
+pkg github.com/kywk/rudy, type Usage struct, field Cost Measurement[Money]
+pkg github.com/kywk/rudy, type Usage struct, field InputTokens Measurement[int64]
+pkg github.com/kywk/rudy, type Usage struct, field OutputTokens Measurement[int64]
+pkg github.com/kywk/rudy, type Usage struct, field TotalTokens Measurement[int64]
+pkg github.com/kywk/rudy, type Verification struct (comparable=true)
+pkg github.com/kywk/rudy, type Verification struct, field Reason string
+pkg github.com/kywk/rudy, type Verification struct, field Receipt CheckResult
+pkg github.com/kywk/rudy, type Verification struct, field Schema CheckResult
+pkg github.com/kywk/rudy, type Verification struct, field Status VerificationStatus
+pkg github.com/kywk/rudy, type VerificationStatus string
+pkg github.com/kywk/rudy/agent, func New(source github.com/kywk/rudy.Source) (*Client, error)
+pkg github.com/kywk/rudy/agent, method (*Client) Cancel(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/agent, method (*Client) CheckConnection(ctx context.Context) error
+pkg github.com/kywk/rudy/agent, method (*Client) CheckStatus(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.TaskRecord, error)
+pkg github.com/kywk/rudy/agent, method (*Client) ConfirmStop(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.StopEvidence, error)
+pkg github.com/kywk/rudy/agent, method (*Client) Discover(ctx context.Context) (Card, error)
+pkg github.com/kywk/rudy/agent, method (*Client) Get(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/agent, method (*Client) Recover(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/agent, method (*Client) Send(ctx context.Context, req github.com/kywk/rudy.Request) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/agent, method (*Client) Stream(ctx context.Context, req github.com/kywk/rudy.Request, opts github.com/kywk/rudy.RunOptions) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/agent, method (*Client) Subscribe(ctx context.Context, record github.com/kywk/rudy.TaskRecord, onEvent func(context.Context, github.com/kywk/rudy.Event) error) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/agent, method (*Client) Wait(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/agent, type Card struct (comparable=false)
+pkg github.com/kywk/rudy/agent, type Card struct, field InputModes []string
+pkg github.com/kywk/rudy/agent, type Card struct, field Name string
+pkg github.com/kywk/rudy/agent, type Card struct, field Protocol github.com/kywk/rudy.Protocol
+pkg github.com/kywk/rudy/agent, type Card struct, field Raw []byte
+pkg github.com/kywk/rudy/agent, type Card struct, field Streaming bool
+pkg github.com/kywk/rudy/agent, type Card struct, field Tenant string
+pkg github.com/kywk/rudy/agent, type Card struct, field Trust CardTrust
+pkg github.com/kywk/rudy/agent, type Card struct, field Version string
+pkg github.com/kywk/rudy/agent, type CardTrust struct (comparable=true)
+pkg github.com/kywk/rudy/agent, type CardTrust struct, field Digest bool
+pkg github.com/kywk/rudy/agent, type CardTrust struct, field Signed bool
+pkg github.com/kywk/rudy/agent, type Client struct (comparable=false)
+pkg github.com/kywk/rudy/agent, type Client struct, unexported fields
+pkg github.com/kywk/rudy/corgi, const CodeAgentPaused untyped string = "agent_paused"
+pkg github.com/kywk/rudy/corgi, const CodeAgentStatusUnknown untyped string = "agent_status_unknown"
+pkg github.com/kywk/rudy/corgi, const CodeInputMismatch untyped string = "input_contract_mismatch"
+pkg github.com/kywk/rudy/corgi, const CodeMessageNotFound untyped string = "message_not_found"
+pkg github.com/kywk/rudy/corgi, const CodeSubprojectArchived untyped string = "subproject_archived"
+pkg github.com/kywk/rudy/corgi, const CodeSubprojectNotFound untyped string = "subproject_not_found"
+pkg github.com/kywk/rudy/corgi, const CodeSubprojectSuspended untyped string = "subproject_suspended"
+pkg github.com/kywk/rudy/corgi, func New(source github.com/kywk/rudy.Source) (*Client, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Cancel(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) CheckConnection(ctx context.Context) error
+pkg github.com/kywk/rudy/corgi, method (*Client) CheckStatus(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.TaskRecord, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) ConfirmStop(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.StopEvidence, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Discover(ctx context.Context) (Directory, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) EnsureSubproject(ctx context.Context, req SubprojectRequest) (Subproject, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) FindSubproject(ctx context.Context) (Subproject, bool, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Get(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Recover(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Resolve(ctx context.Context) (Resolved, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Send(ctx context.Context, req github.com/kywk/rudy.Request) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Stream(ctx context.Context, req github.com/kywk/rudy.Request, opts github.com/kywk/rudy.RunOptions) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Subscribe(ctx context.Context, record github.com/kywk/rudy.TaskRecord, onEvent func(context.Context, github.com/kywk/rudy.Event) error) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/corgi, method (*Client) Wait(ctx context.Context, record github.com/kywk/rudy.TaskRecord) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/corgi, type Agent struct (comparable=false)
+pkg github.com/kywk/rudy/corgi, type Agent struct, field Alias string
+pkg github.com/kywk/rudy/corgi, type Agent struct, field InputSchema encoding/json.RawMessage
+pkg github.com/kywk/rudy/corgi, type Agent struct, field Kind string
+pkg github.com/kywk/rudy/corgi, type Agent struct, field Resources []Resource
+pkg github.com/kywk/rudy/corgi, type Agent struct, field Status string
+pkg github.com/kywk/rudy/corgi, type Card struct (comparable=false)
+pkg github.com/kywk/rudy/corgi, type Card struct, field InputModes []string
+pkg github.com/kywk/rudy/corgi, type Card struct, field Name string
+pkg github.com/kywk/rudy/corgi, type Card struct, field Raw []byte
+pkg github.com/kywk/rudy/corgi, type Card struct, field Receipt bool
+pkg github.com/kywk/rudy/corgi, type Card struct, field Recovery bool
+pkg github.com/kywk/rudy/corgi, type Card struct, field Streaming bool
+pkg github.com/kywk/rudy/corgi, type Card struct, field Version string
+pkg github.com/kywk/rudy/corgi, type Client struct (comparable=false)
+pkg github.com/kywk/rudy/corgi, type Client struct, unexported fields
+pkg github.com/kywk/rudy/corgi, type Directory struct (comparable=false)
+pkg github.com/kywk/rudy/corgi, type Directory struct, field Agents []Agent
+pkg github.com/kywk/rudy/corgi, type Directory struct, field ProjectID string
+pkg github.com/kywk/rudy/corgi, type Resolved struct (comparable=false)
+pkg github.com/kywk/rudy/corgi, type Resolved struct, field Agent Agent
+pkg github.com/kywk/rudy/corgi, type Resolved struct, field Card Card
+pkg github.com/kywk/rudy/corgi, type Resolved struct, field Target github.com/kywk/rudy.Target
+pkg github.com/kywk/rudy/corgi, type Resource struct (comparable=true)
+pkg github.com/kywk/rudy/corgi, type Resource struct, field Kind string
+pkg github.com/kywk/rudy/corgi, type Resource struct, field Name string
+pkg github.com/kywk/rudy/corgi, type Resource struct, field Revision int64
+pkg github.com/kywk/rudy/corgi, type Resource struct, field Slug string
+pkg github.com/kywk/rudy/corgi, type Subproject struct (comparable=true)
+pkg github.com/kywk/rudy/corgi, type Subproject struct, field ExternalID string
+pkg github.com/kywk/rudy/corgi, type Subproject struct, field ID string
+pkg github.com/kywk/rudy/corgi, type Subproject struct, field Name string
+pkg github.com/kywk/rudy/corgi, type Subproject struct, field ParentID string
+pkg github.com/kywk/rudy/corgi, type Subproject struct, field Status string
+pkg github.com/kywk/rudy/corgi, type SubprojectRequest struct (comparable=true)
+pkg github.com/kywk/rudy/corgi, type SubprojectRequest struct, field IdempotencyKey string
+pkg github.com/kywk/rudy/corgi, type SubprojectRequest struct, field Name string
+pkg github.com/kywk/rudy/model, func New(source github.com/kywk/rudy.Source) (*Client, error)
+pkg github.com/kywk/rudy/model, method (*Client) Capabilities() []github.com/kywk/rudy.Capability
+pkg github.com/kywk/rudy/model, method (*Client) CheckConnection(ctx context.Context) error
+pkg github.com/kywk/rudy/model, method (*Client) Discover(ctx context.Context) ([]Info, error)
+pkg github.com/kywk/rudy/model, method (*Client) Generate(ctx context.Context, req Request) (Response, error)
+pkg github.com/kywk/rudy/model, method (*Client) Probe(ctx context.Context) (Response, error)
+pkg github.com/kywk/rudy/model, method (*Client) Stream(ctx context.Context, req Request, onEvent EventFunc) (Response, error)
+pkg github.com/kywk/rudy/model, type Client struct (comparable=false)
+pkg github.com/kywk/rudy/model, type Client struct, unexported fields
+pkg github.com/kywk/rudy/model, type EventFunc func(context.Context, github.com/kywk/rudy.Event) error
+pkg github.com/kywk/rudy/model, type Info struct (comparable=true)
+pkg github.com/kywk/rudy/model, type Info struct, field ID string
+pkg github.com/kywk/rudy/model, type Info struct, field OwnedBy string
+pkg github.com/kywk/rudy/model, type Request struct (comparable=false)
+pkg github.com/kywk/rudy/model, type Request struct, embedded Request github.com/kywk/rudy.Request
+pkg github.com/kywk/rudy/model, type Request struct, field Tools []Tool
+pkg github.com/kywk/rudy/model, type Request struct, field Turns []Turn
+pkg github.com/kywk/rudy/model, type Response struct (comparable=false)
+pkg github.com/kywk/rudy/model, type Response struct, embedded Result github.com/kywk/rudy.Result
+pkg github.com/kywk/rudy/model, type Response struct, field FinishReason string
+pkg github.com/kywk/rudy/model, type Response struct, field ID string
+pkg github.com/kywk/rudy/model, type Response struct, field Model string
+pkg github.com/kywk/rudy/model, type Response struct, field Refusal string
+pkg github.com/kywk/rudy/model, type Response struct, field ToolCalls []ToolCall
+pkg github.com/kywk/rudy/model, type Tool struct (comparable=false)
+pkg github.com/kywk/rudy/model, type Tool struct, field Description string
+pkg github.com/kywk/rudy/model, type Tool struct, field Name string
+pkg github.com/kywk/rudy/model, type Tool struct, field Parameters encoding/json.RawMessage
+pkg github.com/kywk/rudy/model, type ToolCall struct (comparable=true)
+pkg github.com/kywk/rudy/model, type ToolCall struct, field Arguments string
+pkg github.com/kywk/rudy/model, type ToolCall struct, field ID string
+pkg github.com/kywk/rudy/model, type ToolCall struct, field Name string
+pkg github.com/kywk/rudy/model, type ToolResult struct (comparable=true)
+pkg github.com/kywk/rudy/model, type ToolResult struct, field CallID string
+pkg github.com/kywk/rudy/model, type ToolResult struct, field Output string
+pkg github.com/kywk/rudy/model, type Turn struct (comparable=false)
+pkg github.com/kywk/rudy/model, type Turn struct, field Calls []ToolCall
+pkg github.com/kywk/rudy/model, type Turn struct, field Input string
+pkg github.com/kywk/rudy/model, type Turn struct, field Results []ToolResult
+pkg github.com/kywk/rudy/model, type Turn struct, field Text string
+pkg github.com/kywk/rudy/observe, func Multi(observers ...github.com/kywk/rudy.Observer) github.com/kywk/rudy.Observer
+pkg github.com/kywk/rudy/observe, func Slog(logger *log/slog.Logger) github.com/kywk/rudy.Observer
+pkg github.com/kywk/rudy/observe/otelobserve, func New(traces go.opentelemetry.io/otel/trace.TracerProvider, metrics go.opentelemetry.io/otel/metric.MeterProvider) (github.com/kywk/rudy.Observer, error)
+pkg github.com/kywk/rudy/rudytest, const Cancel Operation = "cancel"
+pkg github.com/kywk/rudy/rudytest, const Card Operation = "card"
+pkg github.com/kywk/rudy/rudytest, const CardSigned CardState = 0
+pkg github.com/kywk/rudy/rudytest, const CardTampered CardState = 2
+pkg github.com/kywk/rudy/rudytest, const CardUnsigned CardState = 1
+pkg github.com/kywk/rudy/rudytest, const CreateSubproject Operation = "create_subproject"
+pkg github.com/kywk/rudy/rudytest, const Get Operation = "get"
+pkg github.com/kywk/rudy/rudytest, const GetAgent Operation = "get_agent"
+pkg github.com/kywk/rudy/rudytest, const GetSubproject Operation = "get_subproject"
+pkg github.com/kywk/rudy/rudytest, const Inference Operation = "inference"
+pkg github.com/kywk/rudy/rudytest, const Keys Operation = "keys"
+pkg github.com/kywk/rudy/rudytest, const ListAgents Operation = "list_agents"
+pkg github.com/kywk/rudy/rudytest, const ListSubprojects Operation = "list_subprojects"
+pkg github.com/kywk/rudy/rudytest, const Lookup Operation = "lookup"
+pkg github.com/kywk/rudy/rudytest, const Models Operation = "models"
+pkg github.com/kywk/rudy/rudytest, const Other Operation = "other"
+pkg github.com/kywk/rudy/rudytest, const ReceiptMissing ReceiptState = 1
+pkg github.com/kywk/rudy/rudytest, const ReceiptTampered ReceiptState = 2
+pkg github.com/kywk/rudy/rudytest, const ReceiptValid ReceiptState = 0
+pkg github.com/kywk/rudy/rudytest, const Send Operation = "send"
+pkg github.com/kywk/rudy/rudytest, const Stream Operation = "stream"
+pkg github.com/kywk/rudy/rudytest, const Subscribe Operation = "subscribe"
+pkg github.com/kywk/rudy/rudytest, func Disconnect() Fault
+pkg github.com/kywk/rudy/rudytest, func Forbidden() Fault
+pkg github.com/kywk/rudy/rudytest, func Interrupt(events int) Fault
+pkg github.com/kywk/rudy/rudytest, func LoseResponse() Fault
+pkg github.com/kywk/rudy/rudytest, func Malformed() Fault
+pkg github.com/kywk/rudy/rudytest, func NewAgent(tb testing.TB, protocol github.com/kywk/rudy.Protocol) *Agent
+pkg github.com/kywk/rudy/rudytest, func NewCorgi(tb testing.TB) *Corgi
+pkg github.com/kywk/rudy/rudytest, func NewModel(tb testing.TB, protocol github.com/kywk/rudy.Protocol) *Model
+pkg github.com/kywk/rudy/rudytest, func RateLimited(retryAfter time.Duration) Fault
+pkg github.com/kywk/rudy/rudytest, func Stall() Fault
+pkg github.com/kywk/rudy/rudytest, func Unauthorized() Fault
+pkg github.com/kywk/rudy/rudytest, func Unavailable() Fault
+pkg github.com/kywk/rudy/rudytest, method (*Agent) Reply(replies ...TaskReply)
+pkg github.com/kywk/rudy/rudytest, method (*Agent) SetCard(state CardState)
+pkg github.com/kywk/rudy/rudytest, method (*Agent) SignedSource() github.com/kywk/rudy.Source
+pkg github.com/kywk/rudy/rudytest, method (*Agent) TaskIDs() []string
+pkg github.com/kywk/rudy/rudytest, method (*Corgi) ConfirmStop(taskID string, released bool)
+pkg github.com/kywk/rudy/rudytest, method (*Corgi) Pause()
+pkg github.com/kywk/rudy/rudytest, method (*Corgi) Reply(replies ...CorgiReply)
+pkg github.com/kywk/rudy/rudytest, method (*Corgi) Resume()
+pkg github.com/kywk/rudy/rudytest, method (*Corgi) SetCard(state CardState)
+pkg github.com/kywk/rudy/rudytest, method (*Corgi) SetInputContract(schema encoding/json.RawMessage)
+pkg github.com/kywk/rudy/rudytest, method (*Corgi) Subprojects() []Subproject
+pkg github.com/kywk/rudy/rudytest, method (*Corgi) TaskIDs() []string
+pkg github.com/kywk/rudy/rudytest, method (*Model) Reply(replies ...ModelReply)
+pkg github.com/kywk/rudy/rudytest, method (*Server) Count(op Operation) int
+pkg github.com/kywk/rudy/rudytest, method (*Server) Fail(op Operation, faults ...Fault)
+pkg github.com/kywk/rudy/rudytest, method (*Server) Requests(ops ...Operation) []Request
+pkg github.com/kywk/rudy/rudytest, method (*Server) Restore()
+pkg github.com/kywk/rudy/rudytest, method (*Server) Revoke()
+pkg github.com/kywk/rudy/rudytest, method (*Server) Source() github.com/kywk/rudy.Source
+pkg github.com/kywk/rudy/rudytest, method (Agent) Count(op Operation) int
+pkg github.com/kywk/rudy/rudytest, method (Agent) Fail(op Operation, faults ...Fault)
+pkg github.com/kywk/rudy/rudytest, method (Agent) Requests(ops ...Operation) []Request
+pkg github.com/kywk/rudy/rudytest, method (Agent) Restore()
+pkg github.com/kywk/rudy/rudytest, method (Agent) Revoke()
+pkg github.com/kywk/rudy/rudytest, method (Agent) Source() github.com/kywk/rudy.Source
+pkg github.com/kywk/rudy/rudytest, method (Corgi) Count(op Operation) int
+pkg github.com/kywk/rudy/rudytest, method (Corgi) Fail(op Operation, faults ...Fault)
+pkg github.com/kywk/rudy/rudytest, method (Corgi) Requests(ops ...Operation) []Request
+pkg github.com/kywk/rudy/rudytest, method (Corgi) Restore()
+pkg github.com/kywk/rudy/rudytest, method (Corgi) Revoke()
+pkg github.com/kywk/rudy/rudytest, method (Corgi) Source() github.com/kywk/rudy.Source
+pkg github.com/kywk/rudy/rudytest, method (Model) Count(op Operation) int
+pkg github.com/kywk/rudy/rudytest, method (Model) Fail(op Operation, faults ...Fault)
+pkg github.com/kywk/rudy/rudytest, method (Model) Requests(ops ...Operation) []Request
+pkg github.com/kywk/rudy/rudytest, method (Model) Restore()
+pkg github.com/kywk/rudy/rudytest, method (Model) Revoke()
+pkg github.com/kywk/rudy/rudytest, method (Model) Source() github.com/kywk/rudy.Source
+pkg github.com/kywk/rudy/rudytest, type Agent struct (comparable=false)
+pkg github.com/kywk/rudy/rudytest, type Agent struct, embedded Server *Server
+pkg github.com/kywk/rudy/rudytest, type Agent struct, unexported fields
+pkg github.com/kywk/rudy/rudytest, type CardState int
+pkg github.com/kywk/rudy/rudytest, type Corgi struct (comparable=false)
+pkg github.com/kywk/rudy/rudytest, type Corgi struct, embedded Server *Server
+pkg github.com/kywk/rudy/rudytest, type Corgi struct, unexported fields
+pkg github.com/kywk/rudy/rudytest, type CorgiReply struct (comparable=false)
+pkg github.com/kywk/rudy/rudytest, type CorgiReply struct, embedded TaskReply TaskReply
+pkg github.com/kywk/rudy/rudytest, type CorgiReply struct, field Receipt ReceiptState
+pkg github.com/kywk/rudy/rudytest, type CorgiReply struct, field Usage *CorgiUsage
+pkg github.com/kywk/rudy/rudytest, type CorgiUsage struct (comparable=true)
+pkg github.com/kywk/rudy/rudytest, type CorgiUsage struct, field Currency string
+pkg github.com/kywk/rudy/rudytest, type CorgiUsage struct, field EstimatedCost string
+pkg github.com/kywk/rudy/rudytest, type CorgiUsage struct, field InputTokens *int64
+pkg github.com/kywk/rudy/rudytest, type CorgiUsage struct, field ModelProfile string
+pkg github.com/kywk/rudy/rudytest, type CorgiUsage struct, field OutputTokens *int64
+pkg github.com/kywk/rudy/rudytest, type Fault struct (comparable=true)
+pkg github.com/kywk/rudy/rudytest, type Fault struct, unexported fields
+pkg github.com/kywk/rudy/rudytest, type Model struct (comparable=false)
+pkg github.com/kywk/rudy/rudytest, type Model struct, embedded Server *Server
+pkg github.com/kywk/rudy/rudytest, type Model struct, unexported fields
+pkg github.com/kywk/rudy/rudytest, type ModelReply struct (comparable=false)
+pkg github.com/kywk/rudy/rudytest, type ModelReply struct, field InputTokens *int64
+pkg github.com/kywk/rudy/rudytest, type ModelReply struct, field OutputTokens *int64
+pkg github.com/kywk/rudy/rudytest, type ModelReply struct, field Refusal string
+pkg github.com/kywk/rudy/rudytest, type ModelReply struct, field Text string
+pkg github.com/kywk/rudy/rudytest, type ModelReply struct, field ToolCalls []github.com/kywk/rudy/model.ToolCall
+pkg github.com/kywk/rudy/rudytest, type Operation string
+pkg github.com/kywk/rudy/rudytest, type ReceiptState int
+pkg github.com/kywk/rudy/rudytest, type Request struct (comparable=false)
+pkg github.com/kywk/rudy/rudytest, type Request struct, field Body []byte
+pkg github.com/kywk/rudy/rudytest, type Request struct, field Header net/http.Header
+pkg github.com/kywk/rudy/rudytest, type Request struct, field Method string
+pkg github.com/kywk/rudy/rudytest, type Request struct, field Operation Operation
+pkg github.com/kywk/rudy/rudytest, type Request struct, field Path string
+pkg github.com/kywk/rudy/rudytest, type Server struct (comparable=false)
+pkg github.com/kywk/rudy/rudytest, type Server struct, unexported fields
+pkg github.com/kywk/rudy/rudytest, type Subproject struct (comparable=true)
+pkg github.com/kywk/rudy/rudytest, type Subproject struct, field ExternalProjectID string
+pkg github.com/kywk/rudy/rudytest, type Subproject struct, field Name string
+pkg github.com/kywk/rudy/rudytest, type Subproject struct, field ProjectID string
+pkg github.com/kywk/rudy/rudytest, type TaskReply struct (comparable=false)
+pkg github.com/kywk/rudy/rudytest, type TaskReply struct, field Data encoding/json.RawMessage
+pkg github.com/kywk/rudy/rudytest, type TaskReply struct, field Message string
+pkg github.com/kywk/rudy/rudytest, type TaskReply struct, field State string
+pkg github.com/kywk/rudy/rudytest, type TaskReply struct, field Text string
+pkg github.com/kywk/rudy/rudytest, type TaskReply struct, field Working int
+pkg github.com/kywk/rudy/runner, method (Runner) Capabilities(ctx context.Context, source github.com/kywk/rudy.Source) ([]github.com/kywk/rudy.Capability, error)
+pkg github.com/kywk/rudy/runner, method (Runner) CheckConnection(ctx context.Context, source github.com/kywk/rudy.Source) error
+pkg github.com/kywk/rudy/runner, method (Runner) Discover(ctx context.Context, source github.com/kywk/rudy.Source) ([]Candidate, error)
+pkg github.com/kywk/rudy/runner, method (Runner) Probe(ctx context.Context, source github.com/kywk/rudy.Source) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/runner, method (Runner) Run(ctx context.Context, source github.com/kywk/rudy.Source, req github.com/kywk/rudy.Request, opts github.com/kywk/rudy.RunOptions) (github.com/kywk/rudy.Result, error)
+pkg github.com/kywk/rudy/runner, type Candidate struct (comparable=true)
+pkg github.com/kywk/rudy/runner, type Candidate struct, field Available bool
+pkg github.com/kywk/rudy/runner, type Candidate struct, field ID string
+pkg github.com/kywk/rudy/runner, type Candidate struct, field Status string
+pkg github.com/kywk/rudy/runner, type Runner struct (comparable=true)
