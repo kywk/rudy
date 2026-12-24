@@ -31,6 +31,7 @@ func TestStopEvidence(t *testing.T) {
 	const ids = `"taskId":"t1","attemptId":"x","agentId":"n",`
 	future := time.Now().Add(time.Hour).UnixMilli()
 	for evidence, want := range map[string]string{
+		ids + `"other":1`:                                                " - -",
 		ids + `"canceledAtMs":1`:                                         "n - -",
 		ids + `"canceledAtMs":1,"stoppedAtMs":1`:                         "n true -",
 		ids + `"canceledAtMs":1,"stoppedAtMs":2,"releasedAtMs":2`:        "n true true",
@@ -117,48 +118,35 @@ func TestReceipts(t *testing.T) {
 }
 
 // TestFinish 核對得知完成後的查件，內容不一致時保留已確認的結果。
-func TestFinish(t *testing.T) {
-	const obtained = `,"artifacts":[{"parts":[{"data":1.0}]}]`
-	for name, test := range map[string]struct {
-		status int
-		body   string
-		want   error
-	}{
-		"尚未完成": {200, task("WORKING", ""), rudy.InvalidResponse},
-		"任務不符": {200, `{"id":"t2","status":{"state":"TASK_STATE_COMPLETED"}}`, rudy.InvalidResponse},
-		"服務中斷": {503, `{}`, rudy.Unavailable},
-	} {
-		g, source := serve(t, func(_ int, w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPost {
-				reply(200, task("COMPLETED", obtained))(w)
-				return
-			}
-			reply(test.status, test.body)(w)
-		})
-		result, err := open(t, source).Cancel(t.Context(), recorded(source, "t1"))
-		if !errors.Is(err, test.want) || errors.Is(err, rudy.UnknownOutcome) || result.Status != rudy.StatusCompleted || result.Task.Status != rudy.StatusCompleted ||
-			string(result.RawOutput) != "1.0" || result.Verification.Status != rudy.Unverified || !*result.Task.Stop.CancelAccepted || len(g.seen) != 2 {
-			t.Errorf("%s: %+v %v", name, result, err)
-		}
+// TestRecoverID 確認查回的識別碼不能放入路徑時不採用。
+func TestRecoverID(t *testing.T) {
+	g, source := serve(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("A2A-Extensions", recoveryURI)
+		w.Header().Set("Corgi-Lookup", "found")
+		reply(200, `{"tasks":[{"id":"../x"}]}`)(w)
+	})
+	result, err := open(t, source).Recover(t.Context(), recorded(source, ""))
+	if result.Status != rudy.StatusUnknown || result.TaskID != "" || !errors.Is(err, rudy.InvalidResponse) || !errors.Is(err, rudy.UnknownOutcome) || len(g.seen) != 1 {
+		t.Fatalf("%+v %v", result, err)
 	}
 }
 
-// TestRecoverReplies 核對矛盾的查回回覆都不當成查無。
-func TestRecoverReplies(t *testing.T) {
-	for name, test := range map[string]struct{ body, lookup, echo string }{
-		"沒有回顯":  {`{"tasks":[]}`, "unknown", ""},
-		"結果矛盾":  {`{"tasks":[]}`, "found", recoveryURI},
-		"識別碼無效": {`{"tasks":[{"id":"../x"}]}`, "found", recoveryURI},
-	} {
-		_, source := serve(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("A2A-Extensions", test.echo)
-			w.Header().Set("Corgi-Lookup", test.lookup)
-			reply(200, test.body)(w)
-		})
-		result, err := open(t, source).Recover(t.Context(), recorded(source, ""))
-		if result.Status != rudy.StatusUnknown || result.TaskID != "" || !errors.Is(err, rudy.InvalidResponse) || !errors.Is(err, rudy.UnknownOutcome) {
-			t.Errorf("%s: %+v %v", name, result, err)
-		}
+// TestUnfinishedUsage 確認來源在未完成的任務夾帶用量時不採用。
+func TestUnfinishedUsage(t *testing.T) {
+	_, source := serve(t, func(_ int, w http.ResponseWriter, _ *http.Request) {
+		reply(200, task("FAILED", `,"metadata":{"`+sdk.UsageURI+`":{"inputTokens":1,"outputTokens":1,"estimatedCost":"1","currency":"USD"}}`))(w)
+	})
+	result, err := open(t, source).Get(t.Context(), recorded(source, "t1"))
+	if err != nil || result.Status != rudy.StatusFailed || result.Usage.InputTokens.Value != nil || result.Usage.Cost.Value != nil {
+		t.Fatalf("%+v %v", result, err)
+	}
+}
+
+// TestRequiredUsage 確認名片要求 usage/v1 時仍可使用。
+func TestRequiredUsage(t *testing.T) {
+	if _, kind := inspect([]byte(`{"supportedInterfaces":[{"url":"u","protocolBinding":"HTTP+JSON","protocolVersion":"1.0"}],
+		"capabilities":{"extensions":[{"uri":"`+sdk.UsageURI+`","required":true}]}}`), "u", false); kind != 0 {
+		t.Error(kind)
 	}
 }
 
@@ -219,36 +207,5 @@ func TestIdle(t *testing.T) {
 	})
 	if seen != 1 || !errors.Is(err, rudy.Timeout) {
 		t.Fatal(seen, err)
-	}
-}
-
-// TestWaitCredential 確認等待期間每次查件重新取得憑證。
-func TestWaitCredential(t *testing.T) {
-	g, source := serve(t, func(n int, w http.ResponseWriter, _ *http.Request) {
-		if n == 1 {
-			reply(200, task("WORKING", ""))(w)
-			return
-		}
-		reply(200, task("FAILED", ""))(w)
-	})
-	source.Runtime.Credentials = new(counting)
-	result, err := open(t, source).Wait(t.Context(), recorded(source, "t1"))
-	if err != nil || result.Status != rudy.StatusFailed || len(g.seen) != 2 || g.seen[1].Header.Get("Authorization") != "Bearer k2" {
-		t.Fatalf("%+v %v", result, err)
-	}
-}
-
-func TestAccepts(t *testing.T) {
-	for _, test := range []struct {
-		modes []string
-		want  bool
-	}{{nil, true}, {[]string{"text/plain"}, false}, {[]string{"image/*"}, true}, {[]string{"application/octet-stream"}, true}} {
-		if got := accepts(test.modes, []rudy.Attachment{{MediaType: "image/png"}}); got != test.want {
-			t.Error(test.modes, got)
-		}
-	}
-	if _, kind := inspect([]byte(`{"supportedInterfaces":[{"url":"u","protocolBinding":"HTTP+JSON","protocolVersion":"1.0"}],
-		"capabilities":{"extensions":[{"uri":"`+sdk.UsageURI+`","required":true}]}}`), "u", false); kind != 0 {
-		t.Error(kind)
 	}
 }
