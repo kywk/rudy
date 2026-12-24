@@ -1,6 +1,67 @@
 # P5 整合候選版
 
-RU-19 由本機 main `6738299` 開始，整合分支 `feature/ru-19`。目標是以同一份程式重跑 A01～A21，補齊尚未涵蓋的組合，交出 P6 使用的候選清單。沿用 Q1～Q48，只用合成資料，不呼叫付費服務。
+RU-19 於 2026-12-24 完成，由本機 main `6738299` 開始。候選程式固定為 `1231d77`，A01～A21 以同一提交重跑通過，A02 的產品部分留待 RU-21。P6 以此版驗收。沿用 Q1～Q48，只用合成資料，未推送、未建立標籤。
+
+## 候選清單
+
+| 項目 | 值 |
+| --- | --- |
+| 提交 | `1231d7792e61705f12e38e4ee838921e6aacb6aa` |
+| Go 模組版本 | `v0.0.0-20261224054901-1231d7792e61` |
+| 模組校驗值 | `h1:yh9J14/WmPWFxnvRfX2Qhe5P3gKkr5yCUXcb9r20qEs=` |
+| go.mod 校驗值 | `h1:W/FR1CQYKknLE5cL8JTw3tZedrLKqA5/3KS/xVn0lec=` |
+| Go | 最低 1.26.0，工具鏈 1.26.12，另驗 1.27.4 |
+| Corgi Go SDK | `github.com/kywk/corgi/sdks/go` v0.1.0，見[來源與校驗](corgi-rc1.md) |
+| 其他直接相依 | a2a-go v2.9.0、openai-go v3.111.0、jsonschema v6.0.3、OpenTelemetry v1.48.0 |
+| 協定 | Chat Completions、Responses、A2A 1.0（HTTP+JSON、JSON-RPC）、Corgi v1 |
+
+後續提交若只改文件，候選程式不變。修改程式、測試工具或相依時，須更新本表並重驗受影響案例。
+
+## 同版驗證
+
+| 檢查 | 結果 |
+| --- | --- |
+| Go 1.26.12 整包競態測試、`go vet`、格式、相依差異與模組校驗 | 22 個測試套件通過，無資料競態 |
+| Go 1.27.4 整包測試與 `go vet` | 通過 |
+| Go 1.26.0 整包建置、測試與 `go vet` | 通過 |
+| [封裝檢查](../../tests/candidate/check.sh)，Go 1.26.0 與 1.27.4 | 通過，兩版取得的模組校驗值相同。1.27.4 的相依由公開模組代理下載 |
+| 官方 SDK v0.1.0 的 [RU-13 契約案例](../../tests/ru13)與[模擬服務案例](../../tests/rudytest) | 5 項與 12 項通過 |
+
+以上均設定 `GOTOOLCHAIN=local`，在 macOS arm64 執行。
+
+## 案例證據
+
+| 案例 | 證據 |
+| --- | --- |
+| A01 | 上表三個 Go 版本 |
+| A02 | [tests/runner](../../tests/runner) 核對未選用的來源零連線、不取憑證，[封裝檢查](../../tests/candidate/check.sh)核對單一管道不載入其他 SDK。關閉 AI 時產品原功能可用，屬產品行為，由 RU-21 驗證 |
+| A03 | [設定](../../validate_test.go)、[tests/runner](../../tests/runner)、各管道的設定案例 |
+| A04 | [tests/candidate](../../tests/candidate/connection_test.go) 的五種協定連線組合，[傳輸案例](../../internal/transport/client_test.go)的位址政策 |
+| A05 | [重試](../../internal/retry/retry_test.go)、[tests/model](../../tests/model)、[tests/agent](../../tests/agent)、[tests/corgi](../../tests/corgi) |
+| A06 | [13 類錯誤](../../tests/candidate/errors_test.go)與[來源資訊](../../tests/candidate/source_info_test.go) |
+| A07、A08 | [tests/model](../../tests/model) |
+| A09 | [tests/agent](../../tests/agent) |
+| A10、A11、A12 | [tests/agent](../../tests/agent)、[tests/corgi](../../tests/corgi)、[tests/runner](../../tests/runner) |
+| A13 | [Corgi 對照](corgi-rc1.md)與 [RU-13 契約案例](../../tests/ru13) |
+| A14、A15 | [tests/corgi](../../tests/corgi) |
+| A16 | [tests/corgi](../../tests/corgi)、[tests/runner](../../tests/runner) |
+| A17 | [tests/runner](../../tests/runner)、[切換來源範例](../../examples/runner/report_test.go) |
+| A18、A19 | [tests/observe](../../tests/observe)、[tests/corgi](../../tests/corgi)、[internal/telemetry](../../internal/telemetry/telemetry_test.go) |
+| A20 | 整包競態測試、[tests/rudytest](../../tests/rudytest)、封裝檢查的外部專案 |
+| A21 | [封裝檢查](../../tests/candidate/check.sh)、[變更紀錄](../../CHANGELOG.md) |
+
+## 驗收結果
+
+- **獨立驗收**　驗收者以文件為準撰寫 A04、A06 案例，首次對產品執行即通過，沒有發現不符。植入 27 項缺陷，新案例抓到 25 項，其餘 2 項由 `tests/runner` 抓到。
+- **封裝檢查的反例**　植入錯誤校驗值、讓 `runner` 載入 `rudytest`，兩者都被擋下。
+- **PM 複核**　移除一項「關閉 AI」案例，因為它不經過 Rudy，無法偵測退化。封裝檢查原本會漏判替換設定，已修正。
+
+## 未驗與限制
+
+- 未連真實模型、Agent、Gateway，只在 macOS arm64 執行。真實 Gateway 由 RU-20 驗收。
+- TLS、mTLS 與代理的組合只驗一般請求，未驗串流。代理只驗 HTTPS。
+- 連線反例假設本機的 `localhost` 同時解析到 IPv6，沒有 IPv6 的環境會失敗。
+- 每次請求都開新連線。連續重跑整包測試前，須等 macOS 的臨時埠釋放。
 
 ## 分工
 
@@ -24,15 +85,3 @@ RU-19 由本機 main `6738299` 開始，整合分支 `feature/ru-19`。目標是
 **關閉 AI（A02）** 產品沒有設定來源時，業務流程照常完成，三種模擬服務的連線數均為零。只啟用其中一種時，其餘兩種為零。
 
 已有案例涵蓋的行為不重複撰寫，參考 `tests/runner`、`tests/agent`、`tests/corgi`、`tests/model`。
-
-## 進度（2026-12-24 暫停）
-
-已完成：[封裝檢查](../../tests/candidate/check.sh)在 Go 1.26.0 與 Go 1.27.4（經公開模組代理）通過。外部消費端由 Git 提交取得 Rudy，執行全部範例，再以 `vendor` 在空快取下離線建置。植入錯誤校驗值會被擋下。植入「`model` 引用 `rudytest`」的反例結果見隔離目錄 `RU-19/logs/neg1.log`，須先確認是由預期的檢查擋下。
-
-未完成：
-
-1. 驗收者 `t3dk ru19-checks` 已暫停，工作樹 `~/workspace/worktrees/rudy/ru-19-checks`。以 `hc send t3dk` 請其接續，派工內容在 `~/workspace/tests/rudy/RU-19/brief.txt`。
-2. 合入案例，處理不符之處，複核缺陷植入。
-3. 建立 `CHANGELOG.md`，列出 Corgi SDK、協定版本、最低 Go 與升級步驟。
-4. 以最終提交重跑 Go 1.26.12 整包競態、Go 1.27.4 與 1.26.0 整包、封裝檢查、`tests/ru13` 與 `tests/rudytest` 檢查。
-5. 在本文件列出 A01～A21 的同版證據與候選清單，更新任務卡、驗收矩陣與交接，合回本機 `main` 並清理。

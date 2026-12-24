@@ -1,18 +1,19 @@
 # Rudy 開發 PM 交接
 
-**下一張是 RU-19，前置均已完成，可以開工。** P0～P4 與 RU-16～18 已完成。2026-12-24 的[任務卡](../tasks.md)共 18 張完成、1 張可開工、8 張待前置。
+**下一批是 RU-20（隔離真實 Gateway 驗收）與 RU-21（Bloodhound 首案導入），可平行進行。** P0～P5 已完成。2026-12-24 的[任務卡](../tasks.md)共 19 張完成、2 張可開工、6 張待前置。
 
 ## 一句啟動指令
 
 ```text
-請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，從 RU-19（組裝首個整合候選版）開始派工，依交接規則透過 Herdr 派工、平行開發與獨立驗收，完成後合回原分支、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
+請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，從 RU-20（隔離真實 Gateway 驗收）與 RU-21（Bloodhound 首案導入）開始派工，依交接規則透過 Herdr 派工、平行開發與獨立驗收，完成後合回原分支、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
 ```
 
 ## 接手基準
 
-- P3、P4 與 RU-16～18 已合回本機 `main`，未推送。提交與結果見 [P3](../p3.md)、[RU-14](../p4.md)、[RU-15](../p4-tasks.md)、[RU-16](../p5-run.md)、[RU-17、RU-18](../p5.md) 紀錄。Rudy 的工作樹、暫存分支、測試產物與子代理對話均已清理。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
+- P3～P5 已合回本機 `main`，未推送。提交與結果見 [P3](../p3.md)、[RU-14](../p4.md)、[RU-15](../p4-tasks.md)、[RU-16](../p5-run.md)、[RU-17、RU-18](../p5.md)、[RU-19](../p5-candidate.md) 紀錄。Rudy 的工作樹、暫存分支、測試產物與子代理對話均已清理。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
 - 依[專案規範](../../../AGENTS.md)讀[產品規格](../../requirements/spec.md)、[架構](../../architecture/overview.md)與[任務卡](../tasks.md)。沿用 [Q1～Q48](../../requirements/decisions.md)，Q36 的最低版本為 Go 1.26.0。
-- 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。RU-19 固定候選版的相依與工具鏈，在同一版本重跑 A01～A21，補齊尚未涵蓋的組合。
+- 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。P6 共用唯讀的[候選版](../p5-candidate.md#候選清單) `1231d77`。任一方需要修改候選程式時，更新候選清單並重驗受影響案例。
+- RU-20 在隔離環境自行啟動 Corgi `main` 的 `1f1e4f76` 與合成 Agent，不使用既有的部署環境。RU-21 會修改 Bloodhound，開工前先讀該庫的 AGENTS.md，核對分支與未提交修改，並確認使用者同意修改範圍。Rudy 尚未推送，Bloodhound 在本機以隔離方式取得候選版，正式引用須等 Rudy 可下載。
 - Corgi SDK 使用[正式模組路徑](../corgi-rc1.md#正式模組路徑) `github.com/kywk/corgi/sdks/go` v0.1.0，可直接下載，不必映射來源。Corgi 本機工作樹仍在 `b85909cf`，未代為更新。
 - `go mod download all` 會在 `go.sum` 寫入多餘校驗值，之後要執行 `go mod tidy`。
 - 不要同時重複執行多份 `tests/corgi`，否則會[耗盡臨時埠](../p4-tasks.md#結果)而出現連線失敗。
