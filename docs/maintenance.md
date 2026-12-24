@@ -16,16 +16,35 @@
 
 ## 準備環境
 
-- 取得 `github.com/kywk/rudy`，在 `~/workspace/worktrees/rudy/` 建立工作樹。所有命令都在工作樹根目錄，透過 [`scripts/isolated.sh`](../scripts/isolated.sh) 執行，快取與產物會放在 `~/workspace/tests/rudy/<卡號>/<批號>/`。
-- 隔離環境使用 `GOTOOLCHAIN=local`，不會自動切換 Go 版本。執行前以 `unset GOROOT` 清除舊設定，並將要驗證的 Go 放在 `PATH` 最前方。
+- 所有命令都在工作樹根目錄，透過 [`scripts/isolated.sh`](../scripts/isolated.sh) 執行，快取與產物會放在 `~/workspace/tests/rudy/<卡號>/<批號>/`。
+- 隔離環境不會自動切換 Go 版本，執行前須將要驗證的 Go 放在 `PATH` 最前方。
+
+在既有的 Rudy 儲存庫建立工作樹：
 
 ```sh
-# 取得指定工具鏈，再放到 PATH 最前方。
-GOTOOLCHAIN=go1.26.0 go version
-export PATH="$(GOTOOLCHAIN=go1.26.0 go env GOROOT)/bin:$PATH"
-unset GOROOT
-go version
+mkdir -p ~/workspace/worktrees/rudy
+git worktree add -b release/v0.1.3 ~/workspace/worktrees/rudy/v013 main
+cd ~/workspace/worktrees/rudy/v013
 ```
+
+切換 Go 版本。工具鏈同樣下載到 `~/workspace/`：
+
+```sh
+use_go() {
+    unset GOROOT
+    local root
+    root=$(GOMODCACHE="$HOME/workspace/tests/rudy/toolchains/mod" GOTOOLCHAIN="go$1" go env GOROOT) || return
+    export PATH="$root/bin:$PATH" GOTOOLCHAIN=local
+    go version
+}
+use_go 1.26.0
+```
+
+| 用途 | 版本 | 必要檢查 |
+| --- | --- | --- |
+| 最低版本 | 1.26.0，即 `go.mod` 的 `go` | 全部測試、封裝預演 |
+| 建議版本 | 1.26.12，即 `go.mod` 的 `toolchain` | 全部測試、競態、vet、相依整理、弱點 |
+| 主要開發版本 | 1.27.5，隨 Go 發布更新 | 全部測試、弱點、封裝預演 |
 
 ## 發布版本
 
@@ -33,23 +52,27 @@ go version
 
 ### 發布前
 
-1. **建立分支**　從 `main` 建立工作樹，分支名稱用 `release/v0.1.3`。分支與標籤同名時，Git 會優先採用標籤，合併時可能取錯對象。
+1. **建立分支**　依[準備環境](#準備環境)從 `main` 建立工作樹，分支名稱用 `release/v0.1.3`。分支與標籤同名時，Git 會優先採用標籤，合併時可能取錯對象。
 2. **更新內容**　提交前改好[變更紀錄](../CHANGELOG.md)、`README.md` 的安裝指令、[release.md](release.md) 的目前版本與升級指令。標籤包含的文件之後無法修改。變更紀錄須列出相容性影響、升級步驟，以及 Go、協定與 Corgi SDK 的版本變動。
-3. **驗證程式**　以 Go 1.26.0、建議版本與主要開發版本各跑全部測試，並檢查競態與弱點。不同 Go 版本使用不同批號，可以同時執行。
+3. **驗證程式**　依[版本表](#準備環境)以三個 Go 版本執行，各用不同批號。逐版執行全部測試，因為同時跑多份 `tests/corgi` 會耗盡本機臨時埠。
 
     ```sh
-    bash scripts/isolated.sh release go126 go test ./...
-    bash scripts/isolated.sh release go126 go test -race ./...
-    bash scripts/isolated.sh release go126 go vet ./...
-    bash scripts/isolated.sh release go126 go mod tidy -diff
-    bash scripts/isolated.sh release go126 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+    use_go 1.26.12
+    bash scripts/isolated.sh release go12612 go test ./...
+    bash scripts/isolated.sh release go12612 go test -race ./...
+    bash scripts/isolated.sh release go12612 go vet ./...
+    bash scripts/isolated.sh release go12612 go mod tidy -diff
+    bash scripts/isolated.sh release go12612 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
     ```
 
+    弱點檢查須沒有發現問題。最低版 1.26.0 的標準函式庫有已知弱點，檢查一定失敗，因此不在該版執行。消費端應使用建議版本以上的修補版建置。
+
 4. **驗證真實 Gateway**　傳輸、A2A 或 Corgi 的程式有變動時，依[真實 Gateway 驗收](../tests/gateway/README.md)執行。
-5. **預演封裝**　提交後，以最低版與主要開發版各執行一次。每次使用新批號，兩次的校驗值須相同，並記下輸出的 `h1:` 值。
+5. **預演封裝**　提交後，以最低版與主要開發版各執行一次。每次使用新批號，例如 `pack1260-1`、`pack1275-1`，兩次的校驗值須相同，並記下輸出的 `h1:` 值。
 
     ```sh
-    bash scripts/isolated.sh release pack126 bash tests/candidate/check.sh "$(git rev-parse HEAD)" https://proxy.golang.org v0.1.3
+    use_go 1.26.0
+    bash scripts/isolated.sh release pack1260-1 bash tests/candidate/check.sh "$(git rev-parse HEAD)" https://proxy.golang.org v0.1.3
     ```
 
     預演會模擬外部消費端：下載正式版號、執行範例、核對相依，再以 `vendor` 在空快取下離線建置。它不需要推送，也不會在儲存庫建立標籤。
@@ -58,15 +81,19 @@ go version
 
 ### 推送與標記
 
-預演後若有任何新提交，須重跑預演。確認遠端 `main` 沒有新提交後，推送同一個提交，再建立附註標籤：
+預演後若有任何新提交，須重跑預演。在簽出 `main` 的工作樹執行下列命令，`main` 與標籤會一起推送，任一方被拒絕時兩者都不更新：
 
 ```sh
 rev=<預演通過的完整提交>
-git merge --ff-only refs/heads/release/v0.1.3
-test "$(git rev-parse main)" = "$rev" && git push origin refs/heads/main
-git tag -a v0.1.3 -m "Rudy v0.1.3" "$rev"
-git push origin refs/tags/v0.1.3
+test "$(git branch --show-current)" = main &&
+git pull --ff-only origin main &&
+git merge --ff-only refs/heads/release/v0.1.3 &&
+test "$(git rev-parse HEAD)" = "$rev" &&
+git tag -a v0.1.3 -m "Rudy v0.1.3" "$rev" &&
+git push --atomic origin refs/heads/main refs/tags/v0.1.3
 ```
+
+任一步失敗就停止，不要單獨執行後面的命令。推送被拒絕時，先確認遠端沒有該標籤，再以 `git tag -d v0.1.3` 刪除本機標籤，更新發布分支並重跑預演。
 
 ### 發布後
 
@@ -76,7 +103,13 @@ git push origin refs/tags/v0.1.3
 bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3 "$rev" "h1:<預演的校驗值>"
 ```
 
-通過後，在本文件的版本表與該版紀錄補上結果，通知消費端，並清理工作樹、分支與測試目錄。
+通過後，在本文件的版本表與該版紀錄補上結果，並通知消費端。最後只清理這次建立的項目：
+
+```sh
+git worktree remove ~/workspace/worktrees/rudy/v013
+git branch -d release/v0.1.3
+chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/release
+```
 
 ### 發布後才發現問題
 
@@ -91,7 +124,7 @@ bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3
 | 環境 | 做法 |
 | --- | --- |
 | 使用內部 Go 代理 | 設定 `GOPROXY`。無法連到公開校驗服務時，由內部代理轉送，或停用 `GOSUMDB` 並以上方版本表核對 `go.sum` |
-| 使用 Git 鏡像 | 以 Git 的 `insteadOf` 將 `https://github.com/kywk/rudy` 導向鏡像，並將模組列入 `GOPRIVATE`。相依模組也須有來源 |
+| 使用 Git 鏡像 | 以 Git 的 `insteadOf` 將 `https://github.com/kywk/rudy` 導向鏡像，並將模組列入 `GOPRIVATE`。這會略過公開校驗服務，須以上方版本表核對 `go.sum`。相依模組也須有來源 |
 | 完全離線 | 在可連線的環境執行 `go mod vendor` 並提交 `vendor/`，建置時設定 `GOFLAGS=-mod=vendor GOPROXY=off` |
 
 正式建置不使用 `replace`，也不依賴相鄰的原始碼目錄。
@@ -105,21 +138,32 @@ bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3
 
 ## 協助消費端升級
 
-1. 依[批次升級](release.md#跨專案批次升級)先執行 `inventory`，再執行 `prepare`。
+1. 依[批次升級](release.md#跨專案批次升級)準備設定檔，先執行 `inventory`，再執行 `prepare`。兩次使用不同的輸出目錄。`PATH` 中的 Go 須符合所有專案的最低版本：
+
+    ```sh
+    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade inventory -config <設定檔> -out <盤點目錄> -rudy v0.1.3
+    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade prepare -config <設定檔> -out <升級目錄> -rudy v0.1.3
+    ```
+
 2. 逐案閱讀 `report.md`，依下表處理。一案失敗不影響其他案。
-3. 各專案自行審查、合併與部署。維護者不代為合併。
+3. 工具只讀取已提交的內容。專案修正後須先提交，再以新的輸出目錄重跑。
+4. 各專案自行審查、合併與部署。維護者不代為合併。
 
 | 結果 | 處理 |
 | --- | --- |
 | `passed` | 在該專案的新分支套用 `upgrade.patch`，再執行該專案的完整驗收 |
-| `skipped` | 沒有使用 Rudy，不需處理 |
-| `blocked`，`replace_active` | 移除對 Rudy 或 Corgi SDK 的本機替換，改用正式版本後重跑 |
+| `skipped` | 沒有使用 Rudy。若列出 `legacy_corgi_path`，仍須改用正式的 Corgi SDK 路徑 |
+| `unverified`，`checks_missing` | 沒有設定檢查。補上 `checks` 後重跑，驗證前不要套用修補檔 |
+| `blocked`，`replace_active` | 移除對 Rudy 或 Corgi SDK 的本機替換，改用正式版本 |
 | `blocked`，`legacy_corgi_path` | 將舊的 Corgi SDK 匯入路徑改為 `github.com/kywk/corgi/sdks/go` |
 | `blocked`，`downgrade` | 目標版本低於現用版本，確認指定的版號 |
 | `failed`，`checks_failed` | 比較升級前後的結果。升級前就失敗的檢查屬原有問題，其餘對照變更紀錄 |
-| `failed`，其他原因 | 查看 `<out>/<專案>/logs/`，排除後以新的輸出目錄重跑 |
+| `failed`，`version_mismatch` | 更新後實際採用的版本與指定不同。比對報告的版本表，找出拉高版本的相依 |
+| `failed`，`prepare_failed` | 指定的提交、模組或檢查目錄不存在，或無法建立副本。修正設定檔 |
+| `failed`，`update_failed` | `go get`、`go mod tidy` 或重建 `vendor` 失敗。查看 `<out>/<專案>/logs/` |
+| `failed`，`interrupted` | 執行中斷，該案尚未完成。重跑 |
 
-工具只準備相依變更，不修改 Go 原始碼。原因代碼的完整說明見[介面約定](tracking/p7.md#結果)。
+工具只準備相依變更，不修改 Go 原始碼。處理順序與報告格式見[介面約定](tracking/p7.md#ru-23-介面約定)。
 
 ## 排除故障
 
@@ -130,8 +174,9 @@ bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3
 | 現象 | 查核與處理 |
 | --- | --- |
 | `InvalidConfig` | 來源種類、協定或必要欄位錯誤。修正設定，尚未連線 |
-| `EndpointDenied` | 目的地未核准、名片網址與端點不同，或來源要求重新導向。確認後更新允許清單，不要全面放寬 |
+| `EndpointDenied` | 目的地未核准，或名片網址與端點不同。確認後更新允許清單，不要全面放寬。來源要求重新導向時一律拒絕，須將端點改為最終網址。送件時遇到重新導向屬結果不明 |
 | `AuthenticationFailed`、`PermissionDenied` | 確認金鑰與授權範圍。Corgi 目錄對無效金鑰也回 `PermissionDenied` |
+| `UnsupportedCapability` | 來源沒有該能力，例如外部 Agent 不能依訊息識別碼查回。改用支援的操作或來源 |
 | `InvalidRequest`，Corgi 且沒有代碼 | 別名不存在或已下架 |
 | `Unavailable`，`agent_paused` | Agent 已暫停，不能送新件。既有任務仍可查件或取消，不要先呼叫 `Resolve` |
 | `RateLimited`、`QuotaExceeded` | 依 `RetryAfter` 等待，或調整 LLM Gateway 的額度。預算由 Gateway 管理 |
@@ -143,9 +188,9 @@ bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3
 
 `errors.Is(err, rudy.UnknownOutcome)` 成立時，來源可能已經執行。**不要直接重送。**
 
-1. 保留 `Result.Task`，內含來源、目的地與訊息識別碼。
+1. Agent 與 Corgi 保留 `Result.Task`，內含來源、目的地與訊息識別碼。模型呼叫沒有任務紀錄，保留自己的 `RequestID` 與錯誤中的追蹤識別碼。
 2. 有任務識別碼時，用原來源的 `Get` 或 `Wait` 接續。
-3. 沒有任務識別碼時，Corgi 使用 `Recover`，外部 Agent 與模型沒有共用的查回方式，由來源的管理者依訊息識別碼或追蹤識別碼查核。
+3. 沒有任務識別碼時，Corgi 使用 `Recover`，外部 Agent 與模型沒有共用的查回方式，由來源的管理者依保留的識別碼查核。
 4. 查無紀錄仍不代表來源未執行。是否重新派工由消費端依業務規則決定，並使用新的訊息識別碼。
 
 取消的回應遺失時，先查原任務狀態，不要直接再送取消。詳見[任務恢復](adr/0005-task-recovery.md)與[停止查證](adr/0006-cancellation-and-stop.md)。
@@ -169,6 +214,6 @@ bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.1.3
 1. 閱讀 [AGENTS.md](../AGENTS.md) 與[目前交接](tracking/handoff/start.md)，核對分支、未提交修改與未推送提交。
 2. 重跑目前版本的[發布後檢查](#發布後)，確認環境可重現公開版本。
 3. 從[驗收矩陣](requirements/acceptance.md)確認尚未驗證的範圍，不將選驗項目當成已通過。
-4. 確認有權推送 `github.com/kywk/rudy` 的人，以及 Corgi 與 LLM Gateway 的聯絡窗口。
+4. 向使用者確認誰可授權推送 `github.com/kywk/rudy`，以及 Corgi 與 LLM Gateway 的聯絡窗口。儲存庫沒有記錄這些聯絡資訊。
 
 弱點修正優先於功能更新。發現弱點時，不在公開提交說明可利用的細節，修正版發布並通知消費端後再補充。
