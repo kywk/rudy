@@ -1,14 +1,16 @@
 # Rudy 開發 PM 交接
 
-**最後一張是 RU-27（`v1.0.0` 相容性審查）。** P0～P6 與 [RU-23～RU-26](../p7.md) 已完成。2026-12-25 的[任務卡](../tasks.md)共 26 張完成、1 張可開工。發布與升級依[維護手冊](../../maintenance.md)。
+**27 張[任務卡](../tasks.md)已全部完成，但 `v1.0.0` 尚不能發布。** 2026-12-25 的 [RU-27 審查](../v1/review.md)列出 5 項必補缺口、5 項建議的介面調整，以及需使用者決定的事項。發布與升級依[維護手冊](../../maintenance.md)。
 
 ## 一句啟動指令
 
 ```text
-請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，從 RU-27（v1.0.0 相容性審查）開始，依交接規則派工、獨立驗收、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
+請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，依 docs/tracking/v1/review.md 處理 v1.0.0 發布前缺口，先確認使用者對待決事項的答覆，依交接規則派工、獨立驗收、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
 ```
 
 ## 待使用者決定
+
+`v1.0.0` 的待決事項見[審查紀錄](../v1/review.md#需使用者決定)。
 
 Bloodhound 何時升級到 `v0.1.2` 與部署。升級時，`tests/rudy/check.sh` 只接受候選版號的檢查須一併調整，改法見 [RU-26](../p7.md#ru-26-結果)。
 
