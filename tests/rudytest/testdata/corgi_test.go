@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
+	corgi "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy/rudytest"
-	corgi "github.com/whippet/corgi/sdks/go"
 )
 
 const (

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
+	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
-	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 func recorded(source rudy.Source, id string) rudy.TaskRecord {

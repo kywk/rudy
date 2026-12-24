@@ -7,11 +7,11 @@ import (
 	"slices"
 	"strings"
 
+	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
 	"github.com/kywk/rudy/internal/validation"
-	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 // submission 是已核對目標、尚未送出的工作。

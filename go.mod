@@ -6,9 +6,9 @@ toolchain go1.26.12
 
 require (
 	github.com/a2aproject/a2a-go/v2 v2.9.0
+	github.com/kywk/corgi/sdks/go v0.1.0
 	github.com/openai/openai-go/v3 v3.111.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	github.com/whippet/corgi/sdks/go v0.0.0-20261224013159-fef9d837b008
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/metric v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0

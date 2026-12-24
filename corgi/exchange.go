@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
+	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
 	"github.com/kywk/rudy/internal/transport/policy"
-	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 type credentialKey struct{}

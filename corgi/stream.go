@@ -5,10 +5,10 @@ import (
 	"errors"
 	"io"
 
+	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
-	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 // errIdle 只作為取消原因，用來區分閒置逾時與呼叫端取消。

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"sync/atomic"
 
+	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/retry"
 	"github.com/kywk/rudy/internal/telemetry"
 	"github.com/kywk/rudy/internal/transport"
-	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 // 下列代碼放在 rudy.Error.SourceCode，表示 Gateway 已正常回覆，但目標不能接新工作。

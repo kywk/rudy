@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	corgi "github.com/whippet/corgi/sdks/go"
+	corgi "github.com/kywk/corgi/sdks/go"
 )
 
 const agentPath = "/v1/projects/p/agents/notes"

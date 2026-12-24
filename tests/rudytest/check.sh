@@ -39,7 +39,7 @@ if grep -qx 'github.com/kywk/rudy/rudytest' <<<"$deps"; then
     exit 1
 fi
 deps=$(cd "$rudy" && "$sdk_go" list -mod=readonly -deps ./rudytest)
-if grep -q 'github.com/whippet/' <<<"$deps"; then
+if grep -q 'github.com/kywk/corgi/' <<<"$deps"; then
     echo "rudytest 不得引用 Corgi SDK" >&2
     exit 1
 fi
@@ -56,11 +56,11 @@ go 1.26.0
 
 require (
 	github.com/kywk/rudy v0.0.0
-	github.com/whippet/corgi/sdks/go v0.0.0
+	github.com/kywk/corgi/sdks/go v0.0.0
 )
 
 replace github.com/kywk/rudy => "$rudy"
 
-replace github.com/whippet/corgi/sdks/go => ./sdks/go
+replace github.com/kywk/corgi/sdks/go => ./sdks/go
 MOD
 "$sdk_go" test -mod=mod -race -count=1 -timeout=60s -v .

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/retry"
-	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 const (

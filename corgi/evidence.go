@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
+	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/retry"
 	"github.com/kywk/rudy/internal/telemetry"
-	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 // output 是任務全部成果的片段，data 為其中 JSON 片段的原始位元組。

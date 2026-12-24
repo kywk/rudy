@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/retry"
-	sdk "github.com/whippet/corgi/sdks/go"
 )
 
 // snapshot 是單頁目錄。identity 為憑證雜湊，不保存明文。
