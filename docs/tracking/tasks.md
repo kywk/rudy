@@ -1,6 +1,6 @@
 # Rudy 任務卡
 
-此處維護開發狀態。沿用 Q1～Q48，文件檢查 A00 獨立於產品驗收。P0、[P1](p1.md)、[P2](p2.md)、[P3](p3.md) 已結案，P5 的 [RU-16](p5-run.md)、[RU-17、RU-18](p5.md) 已完成。P4 的 [RU-13](corgi-rc1.md)、[RU-14](p4.md)、[RU-15](p4-tasks.md) 已完成。[RU-19](p5-candidate.md) 已交出候選版，[RU-20](p6.md#ru-20-結果) 已完成，[RU-21](p6.md#ru-21-結果) 已合回 Bloodhound `main`。[RU-22](p6.md#ru-22-結果) 已發布 `v0.1.0`。[RU-23](p7.md#ru-23-結果)、[RU-24](p7.md#ru-24-結果)、[RU-25](p7.md#ru-25-結果)、[RU-26](p7.md#ru-26-結果) 已完成。[RU-27](v1/review.md) 審查完成，結論為尚不能發布 `v1.0.0`。詳見[驗收與交接](handoff/start.md)。
+此處維護開發狀態。沿用 Q1～Q48，文件檢查 A00 獨立於產品驗收。P0、[P1](p1.md)、[P2](p2.md)、[P3](p3.md) 已結案，P5 的 [RU-16](p5-run.md)、[RU-17、RU-18](p5.md) 已完成。P4 的 [RU-13](corgi-rc1.md)、[RU-14](p4.md)、[RU-15](p4-tasks.md) 已完成。[RU-19](p5-candidate.md) 已交出候選版，[RU-20](p6.md#ru-20-結果) 已完成，[RU-21](p6.md#ru-21-結果) 已合回 Bloodhound `main`。[RU-22](p6.md#ru-22-結果) 已發布 `v0.1.0`。[RU-23](p7.md#ru-23-結果)、[RU-24](p7.md#ru-24-結果)、[RU-25](p7.md#ru-25-結果)、[RU-26](p7.md#ru-26-結果) 已完成。[RU-27](v1/review.md) 審查完成，結論為尚不能發布 `v1.0.0`。[RU-28](v1/v0.2.0.md#驗收結果) 已完成 `v0.2.0` 的介面調整與驗收。詳見[驗收與交接](handoff/start.md)。
 
 | 狀態 | 意義 |
 | --- | --- |
@@ -250,7 +250,7 @@
 
 ### RU-28 v0.2.0 介面調整與相容性基準
 
-`active` · Rudy 核心／QA · 前置 [RU-27](v1/review.md) · A03、A05、A15、A17、A28 · [介面約定](v1/v0.2.0.md)
+`done` · Rudy 核心／QA · 前置 [RU-27](v1/review.md) · A03、A05、A15、A17、A28 · [介面約定與驗收結果](v1/v0.2.0.md)
 
 - **負責範圍**　公開介面、傳輸上限、統一執行、相容性文件與基準測試。實作 Claude Opus 5.6，獨立驗收 Claude Sonnet 5.6，文件與整合由 PM 負責。
 - 完成 C1～C6 與審查所列 G1～G4，不改動消費端與 Corgi。
