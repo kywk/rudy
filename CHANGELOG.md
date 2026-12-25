@@ -2,6 +2,14 @@
 
 版本依[語意化版本](docs/release.md#版本與交付)編號。`v0.x` 可能調整公開介面，每版列出升級步驟。
 
+## v1.0.0-rc.1（發布候選版）
+
+以 `v0.2.0` 的八個公開套件、錯誤代碼及 JSON 樣本為[相容基準](docs/release.md#相容範圍)。產品程式與相依未變。封裝預演與發布後檢查支援 RC 標籤。
+
+- 最低 Go 1.26.0，建議 1.26.12。維持 Chat Completions、Responses、A2A 1.0（HTTP+JSON、JSON-RPC）與 Corgi Go SDK v0.1.0。
+- 標籤公開後執行 `go get github.com/kywk/rudy@v1.0.0-rc.1`、`go mod tidy`，核對實際 SDK 版本並重跑產品回歸。從 `v0.2.0` 升級無須改程式或轉換紀錄，從更早版本升級先依下節處理。
+- RC 供驗收。正式版仍須獨立核准，產品自行安排部署。
+
 ## v0.2.0（2026-12-25）
 
 `v1` 前的介面調整，並訂出預定的[相容範圍](docs/release.md#相容範圍)。Go、協定與 Corgi 的版本需求和 `v0.1.2` 相同。

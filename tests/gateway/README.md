@@ -5,7 +5,7 @@
 ## 執行
 
 ```sh
-bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑> df0f16328cf4b87452bf1d6907dce1f186fe3e79
+bash scripts/isolated.sh RU-20 <批號> bash tests/gateway/run.sh <Corgi 路徑> 03829057eb724dd83cd8661271699dc9b88989a3
 ```
 
 - 需要 Go 1.26（測試）、Go 1.27.5（編譯 Gateway，可用 `GATEWAY_GO` 指定）、本機 Docker、`openssl` 與 `python3`。

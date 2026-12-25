@@ -1,6 +1,6 @@
 # 模組設計、發布與升級
 
-Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件說明套件分工、版本政策、發布與升級。目前版本為 v0.2.0，內容見[變更紀錄](../CHANGELOG.md)。P0 的合成測試結果只適用於已驗證的相依樣本。
+Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件說明套件分工、版本政策、發布與升級。目前候選版為 `v1.0.0-rc.1`，內容見[變更紀錄](../CHANGELOG.md)。P0 的合成測試結果只適用於已驗證的相依樣本。
 
 ## 模組與套件
 
@@ -46,6 +46,7 @@ Rudy 採用語意化版本（Semantic Versioning）。各階段的相容性承�
 | 版本 | 相容性承諾 |
 | --- | --- |
 | `v0.x.x` | 依導入結果在次版本調整介面，允許不相容變更並提供升級說明 |
+| `v1.0.0-rc.1` | 固定候選介面，沿用 v0.2.0 的格式與行為。變動須另立候選版並重驗 |
 | `v1.0.0` | 公開介面定版，開始承諾向下相容 |
 | `v1.x.x` | 維持公開介面相容，新增功能或修正問題 |
 | `v2.0.0` | 有重大不相容變更時升級主版本 |
@@ -56,7 +57,9 @@ P5 完成可整合候選版本，P6 以同一候選版本驗證 Bloodhound 和�
 
 ### 相容範圍
 
-`v1.0.0` 起，同一主版本依下表維持相容。`v0.2.0` 以此為準進行驗證，定版前如需調整會列在變更紀錄。
+`v1.0.0` 起，同一主版本依下表維持相容。候選版 `v1.0.0-rc.1` 已按此範圍固定[介面清單](../tests/api/api.txt)及[保存樣本](../tests/api/testdata)，與 `v0.2.0` 相同。Rudy 宣告使用 Corgi Go SDK v0.1.0，升版須重驗公開介面及真實 Gateway。
+
+Corgi ADR-0021 已凍結三語 SDK 公開介面。明列 Go v0.1.0 行為與自動比對的補充承諾在 Corgi 提交 `641af03c`，**待合回 Corgi main**。先維持 v0.1.x，避免只為版號更動相依。SDK v1 另案決定。
 
 | 內容 | 承諾 |
 | --- | --- |
@@ -86,18 +89,18 @@ P5 完成可整合候選版本，P6 以同一候選版本驗證 Bloodhound 和�
 驗證發布物時，使用沒有相鄰 Rudy 與 Corgi 原始碼目錄的乾淨消費端。正式發布不得依賴開發機的絕對路徑。[封裝檢查](../tests/candidate/check.sh)從指定提交產生正式模組，由外部消費端下載並執行範例，再以 `vendor` 在空快取下離線建置。在末端加上版本標籤，即以正式版號預演，不會更動來源儲存庫：
 
 ```sh
-bash scripts/isolated.sh RU-19 local-01 bash tests/candidate/check.sh <完整提交> https://proxy.golang.org
+bash scripts/isolated.sh RU-29 pack-01 bash tests/candidate/check.sh "$(git rev-parse HEAD)" https://proxy.golang.org v1.0.0-rc.1
 ```
 
 若消費端已有指向內附 Corgi SDK 的 `replace`，升級報告須核對實際採用的版本，避免僅憑 Rudy 宣告的版本判斷相容性。
 
 ## 跨專案批次升級
 
-`cmd/rudy-upgrade` 準備變更並彙整結果，與執行期 SDK 分離，各消費端保留合併與部署權。在 Rudy 原始碼目錄執行，支援 macOS 與 Linux：
+`cmd/rudy-upgrade` 準備變更並彙整結果，與執行期 SDK 分離，各消費端保留合併與部署權。RC 已可由指定的模組代理取得時，在 Rudy 原始碼目錄執行，支援 macOS 與 Linux：
 
 ```sh
-go run ./cmd/rudy-upgrade inventory -config projects.json -out <新目錄> -rudy v0.2.0
-go run ./cmd/rudy-upgrade prepare -config projects.json -out <另一個新目錄> -rudy v0.2.0
+go run ./cmd/rudy-upgrade inventory -config projects.json -out <新目錄> -rudy v1.0.0-rc.1
+go run ./cmd/rudy-upgrade prepare -config projects.json -out <另一個新目錄> -rudy v1.0.0-rc.1
 ```
 
 先用 `inventory` 查看版本差異與阻礙，再用 `prepare` 更新並執行回歸。設定檔列出各專案的儲存庫、模組與檢查命令，格式與各項規則見[介面約定](tracking/p7.md#ru-23-介面約定)。檢查命令會實際執行，工具不是沙箱，只列入可信任的命令。

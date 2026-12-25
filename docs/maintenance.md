@@ -13,7 +13,7 @@
 | `v0.1.1`，首次附批次升級工具 | `23e47e45b4174f59b076fabe92a8236c8cb12358` | `h1:vnP4S5rLsJsOl/EX613rMa+zZzunstMlMSl2ZWMucgE=` | [工具](tracking/p7.md#ru-23-結果)、[補強與驗收](tracking/p7.md#v011-補強) |
 | `v0.1.0` | `aa26e2a64cb53e62b58d654e332355266256802a` | `h1:qK7jPfFsmXnkcWQrcFQKkQcUFar6fvQXavkgIyj+wl8=` | [交付審查](tracking/p6.md#ru-22-結果) |
 
-三個版本均使用 Corgi Go SDK v0.1.0、A2A 1.0，最低 Go 1.26.0。版本間的差異與升級步驟見[變更紀錄](../CHANGELOG.md)。
+以上版本均使用 Corgi Go SDK v0.1.0、A2A 1.0，最低 Go 1.26.0。版本間的差異與升級步驟見[變更紀錄](../CHANGELOG.md)。
 
 ## 準備環境
 
@@ -52,16 +52,16 @@ use_go 1.26.0
 
 ## 發布版本
 
-以下以 `v0.2.1` 為例。推送與標記會公開內容且無法收回，須先取得授權。
+目前候選版為 `v1.0.0-rc.1`，尚未列入已發布版本。驗收紀錄可在預演後另行提交，標籤只能指向通過驗收的候選提交。推送與標記會公開內容且無法收回，須先取得授權。
 
 ### 發布前
 
-1. **建立分支**　從最新的遠端 `main` 建立工作樹，分支名稱用 `release/v0.2.1`。分支與標籤同名時，Git 會優先採用標籤，合併時可能取錯對象。
+1. **建立分支**　從最新的遠端 `main` 建立工作樹，分支名稱用 `release/v1.0.0-rc.1`。分支與標籤同名時，Git 會優先採用標籤，合併時可能取錯對象。
 
     ```sh
     git fetch origin
-    git worktree add --no-track -b release/v0.2.1 ~/workspace/worktrees/rudy/v021 origin/main
-    cd ~/workspace/worktrees/rudy/v021
+    git worktree add --no-track -b release/v1.0.0-rc.1 ~/workspace/worktrees/rudy/rc1 origin/main
+    cd ~/workspace/worktrees/rudy/rc1
     ```
 
 2. **更新內容**　提交前改好[變更紀錄](../CHANGELOG.md)、`README.md` 的安裝指令、[release.md](release.md) 的目前版本與升級指令。標籤包含的文件之後無法修改。變更紀錄須列出相容性影響、升級步驟，以及 Go、協定與 Corgi SDK 的版本變動。 公開介面有變動時，先依[相容範圍](release.md#相容範圍)判斷要提高哪一級版號，再依 `tests/api` 檔案開頭的說明更新清單。測試會比對公開介面與 JSON 格式，未更新的變動會失敗。
@@ -83,7 +83,7 @@ use_go 1.26.0
 
     ```sh
     use_go 1.26.0
-    bash scripts/isolated.sh release pack1260-1 bash tests/candidate/check.sh "$(git rev-parse HEAD)" https://proxy.golang.org v0.2.1
+    bash scripts/isolated.sh release pack1260-1 bash tests/candidate/check.sh "$(git rev-parse HEAD)" https://proxy.golang.org v1.0.0-rc.1
     ```
 
     預演會模擬外部消費端：下載正式版號、執行範例、核對相依，再以 `vendor` 在空快取下離線建置。它不需要推送，也不會在儲存庫建立標籤。
@@ -92,28 +92,28 @@ use_go 1.26.0
 
 ### 推送與標記
 
-預演後若有任何新提交，須重跑預演。在發布工作樹執行下列命令，`main` 與標籤會一起推送，任一方被拒絕時兩者都不更新：
+取得明確授權後，從驗收紀錄取出候選提交，在指向該提交的乾淨工作樹執行。若改選其他提交（含文件提交），須重新預演並重驗受影響項目。下列命令會將候選提交推為遠端 main，後續驗收文件另行處理。`main` 與標籤會一起推送，任一方被拒絕時兩者都不更新：
 
 ```sh
 rev=<預演通過的完整提交>
 test "$(git rev-parse HEAD)" = "$rev" &&
 git fetch origin &&
 git merge-base --is-ancestor origin/main "$rev" &&
-git tag -a v0.2.1 -m "Rudy v0.2.1" "$rev" &&
-git push --atomic origin "${rev}:refs/heads/main" refs/tags/v0.2.1
+git tag -a v1.0.0-rc.1 -m "Rudy v1.0.0-rc.1" "$rev" &&
+git push --atomic origin "${rev}:refs/heads/main" refs/tags/v1.0.0-rc.1
 ```
 
 任一步失敗就停止，不要單獨執行後面的命令。`${rev}` 的大括號不可省略，否則 zsh 會改變內容。
 
 - **遠端 `main` 已前進**　`merge-base` 會失敗。將遠端 `main` 併入發布分支，重跑驗證與預演，再重新執行。
-- **推送被拒絕**　以 `git ls-remote --tags origin v0.2.1` 查詢。沒有輸出時，以 `git tag -d v0.2.1` 刪除本機標籤後重試。遠端已有該標籤時，同樣刪除本機標籤，再改用下一個版號重新準備發布。
+- **推送被拒絕**　以 `git ls-remote --tags origin v1.0.0-rc.1` 查詢。沒有輸出時，以 `git tag -d v1.0.0-rc.1` 刪除本機標籤後重試。遠端已有該標籤時，同樣刪除本機標籤，再改用下一個版號重新準備發布。
 
 ### 發布後
 
 以公開來源與全新快取核對提交、校驗值及建置結果：
 
 ```sh
-bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.2.1 "$rev" "h1:<預演的校驗值>"
+bash scripts/isolated.sh release public bash tests/candidate/published.sh v1.0.0-rc.1 "$rev" "h1:<預演的校驗值>"
 ```
 
 通過後，在本文件的版本表與該版紀錄補上結果，並通知消費端。最後回到主要工作樹更新 `main`，只清理這次建立的項目：
@@ -121,9 +121,9 @@ bash scripts/isolated.sh release public bash tests/candidate/published.sh v0.2.1
 ```sh
 cd <主要工作樹>
 git switch main && git pull --ff-only origin main
-git worktree remove ~/workspace/worktrees/rudy/v021
-git branch -d release/v0.2.1
-chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/release
+git worktree remove ~/workspace/worktrees/rudy/rc1
+git branch -d release/v1.0.0-rc.1
+# 僅清理本次建立且已確認無人使用的批號，保留其他批次。
 ```
 
 ### 發布後才發現問題
@@ -132,7 +132,7 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 
 1. 通知消費端停留在前一版，並說明影響範圍。
 2. 修正後發布下一個修訂版。
-3. 問題版本不應再被選用時，在新版的 `go.mod` 加入 `retract v0.2.1 // 原因`。消費端查詢更新時會看到提醒，已使用該版的專案仍可建置。
+3. 問題版本不應再被選用時，在新版的 `go.mod` 加入 `retract v1.0.0-rc.1 // 原因`。消費端查詢更新時會看到提醒，已使用該版的專案仍可建置。
 
 ## 離線與內部來源
 
@@ -148,7 +148,7 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 
 - 以 `go list -m -u all` 查看更新，每次只更新一個用途的套件，完成後執行 `go mod tidy`。`go mod download all` 會在 `go.sum` 留下多餘校驗值，之後也要執行 `go mod tidy`。
 - **OpenAI 與 A2A SDK**　重跑模型與 Agent 的全部測試。特別確認重試仍已停用、每次推論只送一個請求，以及 `data` 的原始數值沒有改變。
-- **Corgi SDK**　先確認 Corgi 已發布正式標籤，再重跑 `tests/corgi` 與真實 Gateway 驗收。通用缺口在 [Corgi 修正](adr/0003-corgi-sdk.md)。
+- **Corgi SDK**　RC 沿用 `github.com/kywk/corgi/sdks/go` v0.1.0。以 `go list -m -json github.com/kywk/corgi/sdks/go` 檢查實際版本及替換。升級前核對 Corgi ADR-0021 的凍結範圍及 Go 介面比對結果（補充承諾 `641af03c` 待合回 Corgi main），再確認 Corgi 已發布正式標籤，再重跑 `tests/corgi` 與真實 Gateway 驗收。通用缺口在 [Corgi 修正](adr/0003-corgi-sdk.md)。
 - **最低 Go 版本**　調高會影響所有消費端，列為相容性變更。
 
 ## 協助消費端升級
@@ -156,8 +156,8 @@ chmod -R u+w ~/workspace/tests/rudy/release && rm -rf ~/workspace/tests/rudy/rel
 1. 依[批次升級](release.md#跨專案批次升級)準備設定檔，先執行 `inventory`，再執行 `prepare`。兩次使用不同的輸出目錄。`PATH` 中的 Go 須符合所有專案的最低版本。隔離環境不讀取 `go env -w` 的設定，私有代理等設定須以環境變數提供：
 
     ```sh
-    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade inventory -config <設定檔> -out <盤點目錄> -rudy v0.2.1
-    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade prepare -config <設定檔> -out <升級目錄> -rudy v0.2.1
+    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade inventory -config <設定檔> -out <盤點目錄> -rudy v1.0.0-rc.1
+    bash scripts/isolated.sh upgrade 01 go run ./cmd/rudy-upgrade prepare -config <設定檔> -out <升級目錄> -rudy v1.0.0-rc.1
     ```
 
     設定檔列出各專案的提交、模組目錄與檢查命令：

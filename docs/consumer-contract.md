@@ -2,6 +2,8 @@
 
 本文件說明消費端如何呼叫 Rudy。根套件提供[共用契約](../contract.go)、[來源設定](../source.go)、[事件與觀測](../events.go)及[錯誤分類](../errors.go)。三種管道分別由 [`model`](../model/client.go)、[`agent`](../agent/client.go) 與 [`corgi`](../corgi/client.go) 套件提供，[`runner`](../runner/runner.go) 提供統一執行入口。用語見[領域詞彙](../GLOSSARY.md)。
 
+`v1.0.0-rc.1` 沿用 `v0.2.0` 的[公開介面與格式](release.md#相容範圍)。既有 `TaskRecord` 可用原來源版本、目的地與當下授權接續。儲存的任務應容許未知鍵，設定檔仍應嚴格驗證。
+
 ## Go 呼叫邊界
 
 業務程式只需依賴 `github.com/kywk/rudy` 的下列介面，由組裝端注入 `runner.Runner{}`。可先用 `source.Validate()` 在本機檢查選定的來源。完整的[消費端範例](../examples/contract/consumer.go)可從外部模組編譯。

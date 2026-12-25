@@ -6,7 +6,7 @@
 set -euo pipefail
 root=$(cd "${RUDY_TEST_ROOT:?請透過 scripts/isolated.sh 執行}" && pwd -P)
 tag=${3:-}
-if [[ $# -lt 2 || $# -gt 3 || ! $1 =~ ^[0-9a-f]{40}$ || ! $tag =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)?$ ]]; then
+if [[ $# -lt 2 || $# -gt 3 || ! $1 =~ ^[0-9a-f]{40}$ || ! $tag =~ ^(v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?)?$ ]]; then
     echo "請提供 40 位完整提交雜湊、模組代理及選填的版本標籤" >&2
     exit 2
 fi

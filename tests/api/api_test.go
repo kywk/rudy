@@ -19,7 +19,7 @@ import (
 const (
 	module = "github.com/kywk/rudy"
 	list   = "api.txt"
-	header = `# Rudy 的公開介面清單，由 tests/api 產生，請勿手動修改。
+	header = `# Rudy v1.0.0-rc.1 的公開介面清單，由 tests/api 產生，請勿手動修改。
 # 介面調整經核准後，在儲存庫根目錄以下列命令更新，並逐行檢查差異：
 #   go test ./tests/api -run TestAPI -update
 `
