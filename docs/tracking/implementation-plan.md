@@ -57,7 +57,7 @@ RU-25～27 追蹤穩定版條件。第二個消費端可在 P7 期間導入，�
 | 順序 | 消費端 | 導入方式 |
 | --- | --- | --- |
 | 1 | Bloodhound | 首案，三管道均從正常入口驗收。CI 端自行補充知識的流程維持獨立 |
-| 2 | Charlotte | 新版 AI 分析開工時採用，保留遮罩、補查、證據與禁止自動轉送的規則 |
+| 2 | Charlotte | 已導入並使用 `v0.2.0`，現況見[交接](handoff/start.md#消費端版本)。保留遮罩、補查、證據與禁止自動轉送的規則 |
 | 3 | Pointer | 需求定案後導入，尚無既有通訊碼需要遷移 |
 | 4 | Airedale／Collie | 由 Collie 逐步替換通訊，保留來源與工作區授權、角色路由、執行證據、租約與備援 |
 | 5 | Whippet | 先處理 Go Server。保留 TypeScript Bridge、Worker、Harness、Playwright 執行及產品驗證 |
