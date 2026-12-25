@@ -1,6 +1,10 @@
 # Rudy v1.0.0-rc.1 驗收
 
-2026-12-25，RU-29 開發代理，由 Rudy PM 另行安排獨立驗收。沿用 Q1～Q48。**唯一候選提交為 `746cba8b0cd598c185b55aaca5a70071a7ea7ba4`**，起點 `61c93a7`。本頁與交接屬後續文件提交，不可拿來標記這個候選版。未推送、建標籤、發布或部署。
+2026-12-25，RU-29 開發代理，由 Rudy PM 另行安排獨立驗收。沿用 Q1～Q48。**唯一候選提交為 `746cba8b0cd598c185b55aaca5a70071a7ea7ba4`**，起點 `61c93a7`。本頁與交接屬後續文件提交，不可拿來標記這個候選版。
+
+**2026-12-25 經使用者核准發布。** 標籤 `v1.0.0-rc.1` 指向上述候選提交，公開下載、外部範例與校驗值檢查通過。`@latest` 仍為 `v0.2.0`，改用 RC 須指定版號。未部署。
+
+PM 獨立驗收在同一提交重跑 Go 1.26.0、1.26.12（競態）、1.27.5 各 27 個套件、vet、tidy、封裝預演，以及 Corgi `641af03c` 的 Gateway 23 項，均通過。Linux、弱點檢查與四案升級回歸採用本頁的開發驗收結果，沒有重跑。標籤內的 `docs/release.md` 仍寫 Corgi 承諾待合回，實際已於發布前生效，以 `main` 的文件為準。
 
 ## 候選內容
 
@@ -74,6 +78,6 @@ Airedale `bb64b7c` 已將 Corgi 正式派工切到 Rudy。另取該提交套用�
 
 ## 未驗與清理
 
-未執行 A24 的付費模型與第三方 Agent、Linux amd64、產品實站、瀏覽器、映像與部署、各產品直接連真實 Gateway 的 RC 驗收。Whippet Worker adapter、MCP 選測與 Airedale 前端 make verify 未重跑。未做公開下載驗證，須等標籤公開。
+未執行 A24 的付費模型與第三方 Agent、Linux amd64、產品實站、瀏覽器、映像與部署、各產品直接連真實 Gateway 的 RC 驗收。Whippet Worker adapter、MCP 選測與 Airedale 前端 make verify 未重跑。
 
-專屬容器已移除。清除本次測試副本、Go 與 Maven 快取、建置產物和資料庫。保留 `~/workspace/tests/rudy/RU-29/KEEP.md` 所列驗收紀錄供 PM 核對。保留候選工作樹與對話，待獨立驗收後由 PM 收尾。
+專屬容器已移除。清除本次測試副本、Go 與 Maven 快取、建置產物和資料庫。保留 `~/workspace/tests/rudy/RU-29/KEEP.md` 所列驗收紀錄供 PM 核對。獨立驗收後，候選工作樹、分支與對話已由 PM 移除。PM 的重跑日誌在 `~/workspace/tests/rudy/RU-29-pm`。

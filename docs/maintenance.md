@@ -8,6 +8,7 @@
 
 | 版本 | 提交 | 模組校驗值 | 紀錄 |
 | --- | --- | --- | --- |
+| `v1.0.0-rc.1`，候選版 | `746cba8b0cd598c185b55aaca5a70071a7ea7ba4` | `h1:aC1dHVUw8sxGMQ/Nfm3FFcd7T1wOY4hqGU62plT2dyY=` | [驗收與發布](tracking/v1/rc1.md) |
 | `v0.2.0`，含介面調整 | `0844f25b26c7e4f1ac2b9c07b9cd0d97b14a5fa5` | `h1:unPPEhw4sI5KSGrJaW4gW3CQ7rRcGreU7DDFmMISYRU=` | [介面約定與驗收](tracking/v1/v0.2.0.md#驗收結果) |
 | `v0.1.2` | `7db7774bd08988233cc2322966cedcf6cafe6b1f` | `h1:6LhpXfXWpUbsGElnSpy1yXHcqKiTjBIkHgnyudS18vc=` | [補強與驗收](tracking/p7.md#v012-補強) |
 | `v0.1.1`，首次附批次升級工具 | `23e47e45b4174f59b076fabe92a8236c8cb12358` | `h1:vnP4S5rLsJsOl/EX613rMa+zZzunstMlMSl2ZWMucgE=` | [工具](tracking/p7.md#ru-23-結果)、[補強與驗收](tracking/p7.md#v011-補強) |
@@ -52,7 +53,7 @@ use_go 1.26.0
 
 ## 發布版本
 
-目前候選版為 `v1.0.0-rc.1`，尚未列入已發布版本。驗收紀錄可在預演後另行提交，標籤只能指向通過驗收的候選提交。推送與標記會公開內容且無法收回，須先取得授權。
+以下以已發布的 `v1.0.0-rc.1` 為例，下次發布須換成新版號。驗收紀錄可在預演後另行提交，標籤只能指向通過驗收的候選提交。推送與標記會公開內容且無法收回，須先取得授權。
 
 ### 發布前
 

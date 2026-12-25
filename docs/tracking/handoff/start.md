@@ -1,29 +1,29 @@
 # Rudy 開發 PM 交接
 
-**[v1.0.0-rc.1 驗收](../v1/rc1.md)的唯一候選提交為 `746cba8b0cd598c185b55aaca5a70071a7ea7ba4`。** 後續文件提交含本交接，不屬候選版。尚未推送、建立標籤、發布或部署。已發布最新版仍為 [v0.2.0](../v1/v0.2.0.md)。[RU-27 審查](../v1/review.md)記錄當時的缺口，最新處置見 [RU-29](../v1/rc1.md)。
+**[v1.0.0-rc.1 驗收](../v1/rc1.md)的唯一候選提交為 `746cba8b0cd598c185b55aaca5a70071a7ea7ba4`。** 已於 2026-12-25 發布，標籤不可移動。四個消費端仍使用 [v0.2.0](../v1/v0.2.0.md)，正在準備 SIT。正式版 `v1.0.0` 尚未發布。[RU-27 審查](../v1/review.md)記錄當時的缺口，最新處置見 [RU-29](../v1/rc1.md)。
 
 ## 一句啟動指令
 
 ```text
-請接任 Rudy 開發 PM，先讀 AGENTS.md、docs/tracking/handoff/start.md 與 docs/tracking/v1/rc1.md，沿用 Q1～Q48 和 Go 1.26，核對唯一候選提交及隔離驗收證據，安排獨立驗收。收到使用者明確核准前不推送、標記或發布 Rudy。
+請接任 Rudy 開發 PM，先讀 AGENTS.md、docs/tracking/handoff/start.md 與 docs/tracking/v1/rc1.md，沿用 Q1～Q48 和 Go 1.26，彙整四個消費端的 SIT 結果，確認是否需要修正或另立候選版，再準備 v1.0.0 定版。收到使用者明確核准前不推送、標記或發布 Rudy。
 ```
 
 ## 待使用者決定
 
 - Corgi Go SDK 先維持 v0.1.x，是否發布 SDK v1 另案決定。
-- Rudy RC 由 PM 獨立驗收後，是否推送、標記或發布仍須使用者核准。正式版 `v1.0.0` 另行決定。公開標籤不可移動。
+- SIT 通過後，是否以 RC 內容發布正式版 `v1.0.0`，以及四案何時升級。Bloodhound 升級時須先讓 `tests/rudy/check.sh` 接受新版號。
 - 四個消費端何時部署。
 
 ## 消費端版本
 
-2026-12-25 固定以下本機 main 提交，均使用 `v0.2.0`。Bloodhound 包含 BH-32。RC 只套用於隔離副本，未改寫各案或部署。
+2026-12-25 核對遠端 `main`，均使用 `v0.2.0`，尚未部署。RC 只在隔離副本驗證。
 
 | 消費端 | 基準分支 | 提交 | 未驗項目 |
 | --- | --- | --- | --- |
 | Bloodhound | `main` | `321a1ac` | 真實模型與真實 Agent。正式升級前須讓靜態腳本接受 RC 版號 |
-| Charlotte | `main` | `67226fc`（另驗 `1be0dab`） | 瀏覽器測試、真實服務 |
+| Charlotte | `main` | `406d24d` | 真實服務。含新的客服畫面，RC 回歸使用較早的 `67226fc` |
 | Whippet | `main` | `4b7f7b0` | 映像建置、Worker adapter、MCP 選測 |
-| Airedale | `main` | `bb64b7c`（另驗 `b1bf90b`） | 前端 `make verify`、產品對真實 Gateway 的 RC 驗收 |
+| Airedale | `main` | `bb64b7c` | 前端 `make verify`、產品對真實 Gateway 的 RC 驗收 |
 
 Airedale 已切換 Corgi 正式派工，保留 legacy 回退。Charlotte 在 `67226fc` 已補上直連 Agent 完成卻沒有成果時查原任務一次。收到 HTTP 503 不再查，撤權後不查。Charlotte 的模型、附件辨識、外部 Agent 與 Corgi 呼叫使用 Rudy，embeddings 與 OCR 維持自有程式。
 
