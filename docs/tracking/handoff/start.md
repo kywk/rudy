@@ -23,7 +23,7 @@
 | Bloodhound | `main` | `321a1ac` | 真實模型與真實 Agent。正式升級前須讓靜態腳本接受 RC 版號 |
 | Charlotte | `main` | `406d24d` | 真實服務。含新的客服畫面，RC 回歸使用較早的 `67226fc` |
 | Whippet | `main` | `4b7f7b0` | 映像建置、Worker adapter、MCP 選測 |
-| Airedale | `main` | `bb64b7c` | 前端 `make verify`、產品對真實 Gateway 的 RC 驗收 |
+| Airedale | `main` | `bb64b7c` | 產品對真實 Gateway 的 RC 驗收、實站版號與在途任務。3 項既有的選配資料庫測試失敗，另行處理中 |
 
 Airedale 已切換 Corgi 正式派工，保留 legacy 回退。Charlotte 在 `67226fc` 已補上直連 Agent 完成卻沒有成果時查原任務一次。收到 HTTP 503 不再查，撤權後不查。Charlotte 的模型、附件辨識、外部 Agent 與 Corgi 呼叫使用 Rudy，embeddings 與 OCR 維持自有程式。
 
