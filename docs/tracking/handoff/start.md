@@ -1,44 +1,39 @@
 # Rudy 開發 PM 交接
 
-**28 張[任務卡](../tasks.md)已全部完成，但 `v1.0.0` 尚不能發布。** 2026-12-25 的 [RU-27 審查](../v1/review.md)列出缺口。[`v0.2.0`](../v1/v0.2.0.md) 已採用介面調整並補齊 G1～G4，四個消費端也已升級並推送。尚餘 Corgi SDK 的相容承諾，以及以發布提交重跑全部驗收。發布與升級依[維護手冊](../../maintenance.md)。
+**[v1.0.0-rc.1 驗收](../v1/rc1.md)的唯一候選提交為 `746cba8b0cd598c185b55aaca5a70071a7ea7ba4`。** 後續文件提交含本交接，不屬候選版。尚未推送、建立標籤、發布或部署。已發布最新版仍為 [v0.2.0](../v1/v0.2.0.md)。[RU-27 審查](../v1/review.md)記錄當時的缺口，最新處置見 [RU-29](../v1/rc1.md)。
 
 ## 一句啟動指令
 
 ```text
-請接任 Rudy 開發 PM，先讀 AGENTS.md 與 docs/tracking/handoff/start.md，沿用 Q1～Q48 和 Go 1.26，依 docs/tracking/v1/review.md 與 docs/tracking/v1/v0.2.0.md 處理 v1.0.0 發布前缺口，先確認使用者對待決事項的答覆，依交接規則派工、獨立驗收、清理環境並更新交接。子代理使用 Claude Opus 5.6 與 Sonnet 5.6。
+請接任 Rudy 開發 PM，先讀 AGENTS.md、docs/tracking/handoff/start.md 與 docs/tracking/v1/rc1.md，沿用 Q1～Q48 和 Go 1.26，核對唯一候選提交及隔離驗收證據，安排獨立驗收。收到使用者明確核准前不推送、標記或發布 Rudy。
 ```
 
 ## 待使用者決定
 
-`v1.0.0` 的待決事項見[審查紀錄](../v1/review.md#需使用者決定)。
-
-消費端的待決事項：
-
-- Whippet 的 `develop` 何時合入 `main`。
-- Airedale 正式派工何時從原入口切換到 Rudy，切換前須先處理[驗收缺口](../p7.md#ru-25-結果)。
-- Charlotte 是否另案補查成果。目前直連的外部 Agent 回報完成但沒有成果時，會直接判定失敗。建議在原期限內以原任務編號補查一次，不重送。
+- Corgi Go SDK 先維持 v0.1.x，是否發布 SDK v1 另案決定。
+- Rudy RC 由 PM 獨立驗收後，是否推送、標記或發布仍須使用者核准。正式版 `v1.0.0` 另行決定。公開標籤不可移動。
 - 四個消費端何時部署。
 
 ## 消費端版本
 
-2026-12-25 核對遠端分支，均使用 `v0.2.0`，均未由本專案部署。
+2026-12-25 固定以下本機 main 提交，均使用 `v0.2.0`。Bloodhound 包含 BH-32。RC 只套用於隔離副本，未改寫各案或部署。
 
-| 消費端 | 遠端分支 | 提交 | 未驗項目 |
+| 消費端 | 基準分支 | 提交 | 未驗項目 |
 | --- | --- | --- | --- |
-| Bloodhound | `main` | `0f508b8` | 真實模型與真實 Agent |
-| Charlotte | `main` | `1be0dab` | 瀏覽器測試、真實服務 |
-| Whippet | `develop` | `4b7f7b0` | 映像建置、Worker adapter、MCP 選測 |
-| Airedale | `main` | `b1bf90b` | 前端 `make verify`、候選入口的 Gateway 驗收 |
+| Bloodhound | `main` | `321a1ac` | 真實模型與真實 Agent。正式升級前須讓靜態腳本接受 RC 版號 |
+| Charlotte | `main` | `67226fc`（另驗 `1be0dab`） | 瀏覽器測試、真實服務 |
+| Whippet | `main` | `4b7f7b0` | 映像建置、Worker adapter、MCP 選測 |
+| Airedale | `main` | `bb64b7c`（另驗 `b1bf90b`） | 前端 `make verify`、產品對真實 Gateway 的 RC 驗收 |
 
-Charlotte 的模型、附件辨識、外部 Agent 與 Corgi 呼叫使用 Rudy，embeddings 與 OCR 維持自有程式。
+Airedale 已切換 Corgi 正式派工，保留 legacy 回退。Charlotte 在 `67226fc` 已補上直連 Agent 完成卻沒有成果時查原任務一次。收到 HTTP 503 不再查，撤權後不查。Charlotte 的模型、附件辨識、外部 Agent 與 Corgi 呼叫使用 Rudy，embeddings 與 OCR 維持自有程式。
 
 ## 接手基準
 
-- P0～P6 已合回 `main`，並推送到公開儲存庫 `github.com/kywk/rudy`。之後的推送仍須另行授權。提交與結果見 [P3](../p3.md)、[RU-14](../p4.md)、[RU-15](../p4-tasks.md)、[RU-16](../p5-run.md)、[RU-17、RU-18](../p5.md)、[RU-19](../p5-candidate.md)、[P6](../p6.md) 紀錄。Rudy 的工作樹、暫存分支、測試產物與子代理對話均已清理。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
+- P0～P6 已合回 `main`，並推送到公開儲存庫 `github.com/kywk/rudy`。之後的推送仍須另行授權。提交與結果見 [P3](../p3.md)、[RU-14](../p4.md)、[RU-15](../p4-tasks.md)、[RU-16](../p5-run.md)、[RU-17、RU-18](../p5.md)、[RU-19](../p5-candidate.md)、[P6](../p6.md) 紀錄。早期批次已結案，本次保留狀態見 [RU-29](../v1/rc1.md#未驗與清理)。先核對當下的路徑、分支、HEAD、工作樹與未提交修改，保留其他人的變更。
 - 依[專案規範](../../../AGENTS.md)讀[產品規格](../../requirements/spec.md)、[架構](../../architecture/overview.md)與[任務卡](../tasks.md)。沿用 [Q1～Q48](../../requirements/decisions.md)，Q36 的最低版本為 Go 1.26.0。
 - 三種管道與統一的 [`runner`](../../../runner/runner.go) 均可完整呼叫。已發布 `v0.1.0`（`aa26e2a`）與 [`v0.1.1`](../p7.md#v011-補強)（`23e47e4`）、[`v0.1.2`](../p7.md#v012-補強)（`7db7774`），標籤不可移動。最新版為 [`v0.2.0`](../v1/v0.2.0.md)（`0844f25`），校驗值見[維護手冊](../../maintenance.md#已發布版本)。消費端現況見[消費端版本](#消費端版本)，已裁定的需求見 [P6](../p6.md#whippet-回報的需求)與 [P7](../p7.md#v011-補強)。
 - 真實 Gateway 的驗收以 [tests/gateway](../../../tests/gateway/README.md) 重現。
-- Corgi SDK 使用[正式模組路徑](../corgi-rc1.md#正式模組路徑) `github.com/kywk/corgi/sdks/go` v0.1.0，可直接下載，不必映射來源。驗收使用 Corgi `df0f1632`，SDK 內容與 v0.1.0 相同。Corgi 遠端 `main` 之後另有新提交，尚未測試。
+- Corgi SDK 使用[正式模組路徑](../corgi-rc1.md#正式模組路徑) `github.com/kywk/corgi/sdks/go` v0.1.0，可直接下載，不必映射來源。RC 驗收使用 Corgi `03829057`，SDK 與 v0.1.0 僅差 README。候選提交後，Corgi `main` 與 `origin/main` 已納入 `641af03c` 的相容承諾與測試，執行程式相同。
 - `go mod download all` 會在 `go.sum` 寫入多餘校驗值，之後要執行 `go mod tidy`。
 - 不要同時重複執行多份 `tests/corgi`，否則會[耗盡臨時埠](../p4-tasks.md#結果)而出現連線失敗。
 - [P2](../p2.md#未驗與限制)、[P3](../p3.md#未驗與限制)、[RU-14](../p4.md#未驗與限制)、[RU-15](../p4-tasks.md#未驗與限制)、[RU-16](../p5-run.md#未驗與限制) 與 [P5](../p5.md#未驗與限制) 的未驗項目不阻擋上述工作。真實模型與真實 Agent 屬選驗，須另行授權。

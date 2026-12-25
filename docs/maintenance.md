@@ -148,7 +148,7 @@ git branch -d release/v1.0.0-rc.1
 
 - 以 `go list -m -u all` 查看更新，每次只更新一個用途的套件，完成後執行 `go mod tidy`。`go mod download all` 會在 `go.sum` 留下多餘校驗值，之後也要執行 `go mod tidy`。
 - **OpenAI 與 A2A SDK**　重跑模型與 Agent 的全部測試。特別確認重試仍已停用、每次推論只送一個請求，以及 `data` 的原始數值沒有改變。
-- **Corgi SDK**　RC 沿用 `github.com/kywk/corgi/sdks/go` v0.1.0。以 `go list -m -json github.com/kywk/corgi/sdks/go` 檢查實際版本及替換。升級前核對 Corgi ADR-0021 的凍結範圍及 Go 介面比對結果（補充承諾 `641af03c` 待合回 Corgi main），再確認 Corgi 已發布正式標籤，再重跑 `tests/corgi` 與真實 Gateway 驗收。通用缺口在 [Corgi 修正](adr/0003-corgi-sdk.md)。
+- **Corgi SDK**　RC 沿用 `github.com/kywk/corgi/sdks/go` v0.1.0。以 `go list -m -json github.com/kywk/corgi/sdks/go` 檢查實際版本及替換。升級前核對 Corgi ADR-0021 的凍結範圍及 Go 介面比對結果（補充承諾 `641af03c` 已合回 Corgi main），再確認 Corgi 已發布正式標籤，再重跑 `tests/corgi` 與真實 Gateway 驗收。通用缺口在 [Corgi 修正](adr/0003-corgi-sdk.md)。
 - **最低 Go 版本**　調高會影響所有消費端，列為相容性變更。
 
 ## 協助消費端升級

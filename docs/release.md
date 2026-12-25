@@ -59,7 +59,7 @@ P5 完成可整合候選版本，P6 以同一候選版本驗證 Bloodhound 和�
 
 `v1.0.0` 起，同一主版本依下表維持相容。候選版 `v1.0.0-rc.1` 已按此範圍固定[介面清單](../tests/api/api.txt)及[保存樣本](../tests/api/testdata)，與 `v0.2.0` 相同。Rudy 宣告使用 Corgi Go SDK v0.1.0，升版須重驗公開介面及真實 Gateway。
 
-Corgi ADR-0021 已凍結三語 SDK 公開介面。明列 Go v0.1.0 行為與自動比對的補充承諾在 Corgi 提交 `641af03c`，**待合回 Corgi main**。先維持 v0.1.x，避免只為版號更動相依。SDK v1 另案決定。
+Corgi ADR-0021 已凍結三語 SDK 公開介面。明列 Go v0.1.0 行為與自動比對的補充承諾在 Corgi 提交 `641af03c`，已合回 Corgi main 並生效。先維持 v0.1.x，避免只為版號更動相依。SDK v1 另案決定。
 
 | 內容 | 承諾 |
 | --- | --- |
