@@ -20,4 +20,4 @@
 | 如何發布、協助升級或排除故障？ | [維護手冊](maintenance.md) → [批次升級](release.md#跨專案批次升級) → [真實 Gateway 驗收](../tests/gateway/README.md) |
 | 如何在儲存庫內工作？ | [AGENTS.md](../AGENTS.md) → [技術](../.agent-rules/tech-stack.md)、[結構](../.agent-rules/project-structure.md)、[派工](../.agent-rules/tracking.md)、[驗證](../.agent-rules/verification.md) |
 
-規格描述產品承諾，契約描述可觀察行為，ADR 說明取捨。任務卡記錄進度與證據，驗收矩陣定義通過條件。文件中的操作名稱與目錄規劃不代表 SDK 已可使用。
+規格描述產品承諾，契約描述可觀察行為，ADR 說明取捨。任務卡記錄進度與證據，驗收矩陣定義通過條件。可用的功能與版本以[變更紀錄](../CHANGELOG.md)為準。
