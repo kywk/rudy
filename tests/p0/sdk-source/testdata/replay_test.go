@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	corgi "github.com/whippet/corgi/sdks/go"
+	corgi "github.com/kywk/corgi/sdks/go"
 )
 
 var singleCreate = flag.Bool("single-create", false, "RU-13 建案斷線後只允許一次 POST")

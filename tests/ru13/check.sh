@@ -31,8 +31,7 @@ probe=$(mktemp -d "$root/consumer.XXXXXXXX")
 git -C "$repo" archive --format=tar "$rev" sdks/go | tar -xf - -C "$probe"
 here=$(dirname "$0")
 cp "$here/testdata/contracts_test.go" "$probe/"
-# P0 案例固定在舊提交，仍使用當時的模組路徑。
-sed 's#github.com/whippet/corgi/sdks/go#github.com/kywk/corgi/sdks/go#' "$here/../p0/sdk-source/testdata/replay_test.go" > "$probe/replay_test.go"
+cp "$here/../p0/sdk-source/testdata/replay_test.go" "$probe/"
 cd "$probe"
 cat > go.mod <<'MOD'
 module example.invalid/consumer

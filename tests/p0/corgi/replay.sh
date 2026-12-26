@@ -14,8 +14,15 @@ sdk_go="${SDK_GO:-go}"
 
 git -C "$source_repo" archive "$commit" sdks/go contracts internal go.mod go.sum | tar -xf - -C "$dest"
 cd "$dest"
-cp "$probe/control_test.go" internal/controlplane/rudy_test.go
-cp "$probe/dataplane_test.go" internal/dataplane/a2a/rudy_test.go
+# 以固定提交的模組宣告重播當時的 Gateway 和 SDK。
+gateway=$(awk '$1 == "module" {print $2}' go.mod)
+sdk=$(awk '$1 == "module" {print $2}' sdks/go/go.mod)
+render_probe() {
+    sed -e "s#github.com/kywk/corgi/internal/#$gateway/internal/#g" \
+        -e "s#github.com/kywk/corgi/sdks/go#$sdk#g" "$1" > "$2"
+}
+render_probe "$probe/control_test.go" internal/controlplane/rudy_test.go
+render_probe "$probe/dataplane_test.go" internal/dataplane/a2a/rudy_test.go
 cp "$probe/sdk_test.go" sdks/go/rudy_test.go
 "$gateway_go" version
 "$gateway_go" test -mod=readonly -v ./internal/controlplane ./internal/dataplane/a2a \

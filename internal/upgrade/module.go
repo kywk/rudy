@@ -12,10 +12,16 @@ import (
 )
 
 const (
-	rudyPath        = "github.com/kywk/rudy"
-	corgiPath       = "github.com/kywk/corgi/sdks/go"
-	legacyCorgiPath = "github.com/whippet/corgi/sdks/go"
+	rudyPath  = "github.com/kywk/rudy"
+	corgiPath = "github.com/kywk/corgi/sdks/go"
 )
+
+// 舊版 SDK 使用不同的 GitHub 擁有者。只比對同層的 Corgi SDK 路徑。
+func isLegacyCorgiPath(path string) bool {
+	rest, github := strings.CutPrefix(path, "github.com/")
+	owner, repo, ok := strings.Cut(rest, "/")
+	return github && ok && owner != "" && repo == "corgi/sdks/go" && path != corgiPath
+}
 
 type moduleVersion struct{ Path, Version string }
 
@@ -41,7 +47,7 @@ type module struct {
 	work      string // 生效的 go.work 絕對路徑，沒有時為空字串
 	vendored  bool   // 實際建置使用 vendor
 	ownVendor bool   // 模組目錄有 vendor，工作區內也可能存在
-	legacy    bool
+	legacy    string
 	replaces  []replacement // 生效的 go.work 在前，其次為 go.mod
 	state     moduleState
 	err       error // 無法取得實際版本
@@ -168,8 +174,10 @@ func (g goRunner) inspect(ctx context.Context, rel string) (*module, error) {
 			m.state.Rudy = d
 		case corgiPath:
 			m.state.Corgi = d
-		case legacyCorgiPath:
-			m.legacy = true
+		default:
+			if isLegacyCorgiPath(r.Path) {
+				m.legacy = r.Path
+			}
 		}
 	}
 	m.err = g.resolve(ctx, m)
@@ -300,11 +308,11 @@ func (m *module) obstacles(t target) (reasons []reason, warnings []string) {
 			}
 		}
 	}
-	if m.legacy {
-		reasons = append(reasons, reason{"legacy_corgi_path", where + " 仍引用舊模組路徑 " + code(legacyCorgiPath)})
+	if m.legacy != "" {
+		reasons = append(reasons, reason{"legacy_corgi_path", where + " 仍引用舊模組路徑 " + code(m.legacy)})
 	} else {
 		for _, r := range m.replaces {
-			if r.Old.Path == legacyCorgiPath {
+			if isLegacyCorgiPath(r.Old.Path) {
 				warnings = append(warnings, fmt.Sprintf("%s 有未生效的替換宣告：%s 替換為 %s", where, code(r.Old.String()), code(r.New.String())))
 			}
 		}

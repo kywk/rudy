@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+const legacyCorgiPath = "github.com/example/corgi/sdks/go"
+
 // 環境只在 TestMain 設定一次，讓各測試可平行執行。
 func TestMain(m *testing.M) { os.Exit(runTests(m)) }
 

@@ -23,7 +23,7 @@ import (
 const (
 	rudyPath   = "github.com/kywk/rudy"
 	corgiPath  = "github.com/kywk/corgi/sdks/go"
-	legacyPath = "github.com/whippet/corgi/sdks/go"
+	legacyPath = "github.com/example/corgi/sdks/go"
 	target     = "v0.1.0"
 )
 

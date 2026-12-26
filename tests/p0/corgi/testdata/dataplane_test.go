@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	sdk "github.com/a2aproject/a2a-go/v2/a2a"
-	"github.com/whippet/corgi/internal/billing"
-	"github.com/whippet/corgi/internal/catalog"
-	"github.com/whippet/corgi/internal/identity"
-	"github.com/whippet/corgi/internal/protocol"
+	"github.com/kywk/corgi/internal/billing"
+	"github.com/kywk/corgi/internal/catalog"
+	"github.com/kywk/corgi/internal/identity"
+	"github.com/kywk/corgi/internal/protocol"
 )
 
 type pausedCatalog struct{}

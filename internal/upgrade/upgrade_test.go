@@ -361,3 +361,17 @@ func TestInterruptKeepsFinishedProjects(t *testing.T) {
 	}
 	processGone(t, pid)
 }
+
+func TestLegacyCorgiPath(t *testing.T) {
+	for path, want := range map[string]bool{
+		corgiPath:                                false,
+		legacyCorgiPath:                          true,
+		"example.org/example/corgi/sdks/go":      false,
+		"github.com/example/tools/corgi/sdks/go": false,
+		"github.com/example/corgi/sdks/go/v2":    false,
+	} {
+		if got := isLegacyCorgiPath(path); got != want {
+			t.Errorf("isLegacyCorgiPath(%q) = %t, want %t", path, got, want)
+		}
+	}
+}

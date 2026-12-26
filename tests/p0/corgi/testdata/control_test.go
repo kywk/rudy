@@ -8,9 +8,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/whippet/corgi/internal/catalog"
-	"github.com/whippet/corgi/internal/identity"
-	"github.com/whippet/corgi/sdks/go"
+	"github.com/kywk/corgi/internal/catalog"
+	"github.com/kywk/corgi/internal/identity"
+	"github.com/kywk/corgi/sdks/go"
 )
 
 type sampleDirectory struct{ fixture }
