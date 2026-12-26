@@ -34,7 +34,7 @@
 
 ## v0.1.2（2026-12-24）
 
-補強對異常 A2A 回覆的處理，依 Airedale 的獨立驗收結果修正。Go、協定與 Corgi 的版本需求和 `v0.1.1` 相同。
+補強對異常 A2A 回覆的處理。Go、協定與 Corgi 的版本需求和 `v0.1.1` 相同。
 
 ### 修正
 
@@ -68,7 +68,7 @@
 
 ## v0.1.0（2026-12-24）
 
-第一個供消費端整合的版本，以 Apache License 2.0 授權。已用真實 Corgi Gateway 與第一個消費端 Bloodhound 驗收，範圍與限制見[首案導入紀錄](docs/tracking/p6.md)。
+第一個供消費端整合的版本，以 Apache License 2.0 授權。已用真實 Corgi Gateway  驗收，範圍與限制見[整合驗收紀錄](docs/tracking/p6.md)。
 
 ### 新增
 
@@ -96,7 +96,7 @@
 ### 導入時要做的事
 
 1. 將建置環境、CI 與離線建置工具升級到 Go 1.26 以上。
-2. 移除指向內附或舊路徑 Corgi SDK 的 `replace` 與 Git 來源映射。`github.com/whippet/corgi/sdks/go` 已改為 `github.com/kywk/corgi/sdks/go`。
+2. 移除指向內附或舊路徑 Corgi SDK 的 `replace` 與 Git 來源映射。正式路徑為 `github.com/kywk/corgi/sdks/go`。
 3. 核准內網與本機端點，並以[憑證解析器](docs/consumer-contract.md)提供金鑰。設定檔只保存參照。
 4. 送件前先保存紀錄，並保存 `OnTask` 與回傳的 `Result.Task`，重啟後以原紀錄查回。結果不明時 `OnTask` 不會被呼叫，也不可重送。詳見[保存與查回](docs/consumer-contract.md#保存與查回)。
 5. 輸出上限、推理強度與費用額度在 LLM Gateway 設定。Rudy 不提供這些參數，只回報用量。

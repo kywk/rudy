@@ -11,7 +11,7 @@
 | `github.com/santhosh-tekuri/jsonschema/v6` v6.0.3 | 1.21 | 通過 | 通過 | RU-16 交由此套件驗證結構，業務核對留在消費端 |
 | `go.opentelemetry.io/otel/trace` v1.48.0 | 1.26.0 | 通過 | 通過 | RU-17 選用追蹤介面，核心保留可停用的觀測介面，無須預設安裝匯出器 |
 
-A01 的四項候選已在同一份[相依清單](../../../tests/p0/toolchain/testdata/consumer.mod)與[h1 校驗碼](../../../tests/p0/toolchain/testdata/consumer.sum)共同驗證。由 Go 1.26.12 執行 `go mod tidy` 解析，含共用的 `golang.org/x/text` v0.43.0。各管道實作時再將實際使用的版本加入根模組。只具備 Bloodhound 基準宣告下限 Go 1.25.0 的建置環境須先升級才能導入 Rudy。
+A01 的四項候選已在同一份[相依清單](../../../tests/p0/toolchain/testdata/consumer.mod)與[h1 校驗碼](../../../tests/p0/toolchain/testdata/consumer.sum)共同驗證。由 Go 1.26.12 執行 `go mod tidy` 解析，含共用的 `golang.org/x/text` v0.43.0。各管道實作時再將實際使用的版本加入根模組。低於 Go 1.26 的建置環境須先升級才能導入 Rudy。
 
 ## 合成探針結果
 

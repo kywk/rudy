@@ -24,7 +24,7 @@ type Runner interface {
 | 模型要求呼叫工具 | 處理單輪模型請求與回應，包含工具定義及模型提出的工具呼叫要求 | 核對授權、執行工具、控管預算並決定下一輪 |
 | Agent 工作可能跨程序重啟 | 提供送件、查件、等待、取消與依能力查回的操作 | 保存紀錄、接續追蹤並決定是否重新派工 |
 
-例如，兩個來源若都接受同一份報告且回傳相同格式的判讀結果，消費端可保留原本的 `Run` 呼叫，只修改來源設定。若新 Agent 還要求提供工單編號，消費端須先處理這項契約差異。
+例如，兩個來源若都接受同一則問題且回傳純文字答案，消費端可保留原本的 `Run` 呼叫，只修改來源設定。若新 Agent 還要求提供工單編號，消費端須先處理這項契約差異。
 
 ### 等待結果或自行追蹤
 
@@ -45,13 +45,15 @@ if result.Status != rudy.StatusCompleted {
 ```
 
 - 錯誤為 nil 且狀態為 `completed` 時，成果符合 `OutputSchema` 與設定的回條政策。政策允許缺少回條時，`Verification.Status` 仍為 `unverified`。
-- 至多送出一次。提供 `OnEvent` 時採用串流，來源不支援即拒絕。取得任務後串流中斷時，改以查件等待最終結果。
-- 外部 Agent 回報完成但沒有附上成果時，查件一次再驗證。查件失敗時保留 `completed` 與任務紀錄並回傳錯誤，不可重送。
+- 提供 `OnEvent` 時要求串流，來源不支援就回報 `UnsupportedCapability`，不降級。取得任務編號前失聯，`Run` 不自行查回。
+- 已取得任務編號且仍為 `accepted` 時，串流因 `Unavailable` 或 `Timeout` 中斷，改在剩餘等待期限內查件，不再交付事件。呼叫端已取消或回呼失敗時不接手查件。
+- 提供 `OnTask` 時，有任務編號就同步呼叫一次，即使送件回覆已是終態。無編號不呼叫。回呼失敗時傳回當下結果與錯誤，不繼續等待、取消或重送。
+- 外部 Agent 送件回覆含已完成的任務編號但缺少成果時，保存後補查一次 `Get` 再驗證。這項唯讀操作仍適用[重試規則](operations.md#自動重試)。查件失敗時保留 `completed` 與任務紀錄並回傳錯誤，不可重送。
 - 程序重啟後以 `agent` 或 `corgi` 的 `Recover`、`Wait` 接續。任務紀錄不含 Schema，取得成果後另以 `rudy.VerifyOutput` 驗證，並檢查回條結果。
-- 模型拒答或要求工具時回報 `InvalidResponse`，代碼為 `refusal` 或 `tool_calls`。需要工具的工作改用 `model` 套件。
+- 模型拒答或要求工具時，`Run` 保留 `completed` 並回報 `InvalidResponse`，代碼為 `refusal` 或 `tool_calls`。需要工具的工作改用 `model` 套件。
 - `runner` 也提供 `CheckConnection`、`Discover`、`Capabilities` 與 `Probe`，供管理介面以同一方式檢查來源。
 
-流程見[切換來源範例](../examples/runner/report.go)，完整約定見 [RU-16 紀錄](tracking/p5-run.md#行為約定)。
+流程見[切換來源範例](../examples/runner/report.go)，預期結果見[統一入口測試](../tests/runner)。
 
 ## 共用輸入與輸出
 
@@ -62,7 +64,7 @@ if result.Status != rudy.StatusCompleted {
 | `RequestID` | 消費端用來辨識這次操作的識別碼 |
 | `MessageID` | 訊息識別碼，送件前固定並保存。外部 Agent 與 Corgi 必填，模型不使用 |
 | `Instruction` | 任務指示 |
-| `Input` | 文字或結構化資料，必填 |
+| `Input` | `Text` 或 `JSON` 擇一提供 |
 | `OutputSchema` | 預期輸出的 JSON Schema |
 | `Attachments` | 圖片及其他附件 |
 | `Metadata` | 額外業務資訊 |
@@ -80,7 +82,11 @@ if result.Status != rudy.StatusCompleted {
 | `Receipt` | 來源提供的執行回條 |
 | `Metadata` | 其他回傳資訊 |
 
-要求結構化輸出時，Rudy 解析 JSON，並依消費端指定的 `OutputSchema` 驗證格式。解析或驗證失敗時回報錯誤，不自動發起第二次推論。沒有指定 `$schema` 時採 Draft 2020-12，不讀取外部文件，`pattern` 採 Go 正規表示式。專用介面送件時同樣驗證。端點只支援 JSON 物件模式時，在來源宣告 `CapabilityJSONObject`：Rudy 要求端點回傳 JSON 物件，不送出 Schema，仍在本機驗證，輸出格式須寫在指示中。例如，Rudy 可驗證 `evidenceIds` 是字串陣列，消費端仍須逐筆核對證據是否存在、使用者是否有讀權，以及這些證據能否支持結論。
+### 結構驗證
+
+指定 `OutputSchema` 時須提供可編譯的 JSON 物件。無效時在連線前回報 `InvalidRequest` 與 `not_sent`。沒有指定 `$schema` 時採 Draft 2020-12，不讀取外部文件，`pattern` 採 Go 正規表示式。專用介面送件時同樣驗證。端點只支援 JSON 物件模式時，在來源宣告 `CapabilityJSONObject`：Rudy 要求端點回傳 JSON 物件，不送出 Schema，仍在本機驗證，輸出格式須寫在指示中。
+
+已完成的成果先驗 `Data`，長度為零時才改驗 `Text`。沒有有效 JSON 回報 `InvalidResponse`（`invalid_output`），格式不符回報 `VerificationFailed`（`output_schema_mismatch`）。兩者保留執行狀態和原始成果，不再推論。結構通過只表示 `Verification.Schema` 通過。
 
 ## 串流與協定
 
@@ -94,7 +100,7 @@ if result.Status != rudy.StatusCompleted {
 
 不使用串流時，消費端可採一般請求或查件。Agent 的事件串流中斷時，不能據此判定任務失敗或重新送件。已取得任務識別碼時，可向原來源查詢狀態。
 
-不承諾相容舊版 A2A。Whippet 現有 Bridge 的 JSON-RPC 格式需另行核對，導入 Rudy 不要求同步遷移 Bridge。
+不承諾相容舊版 A2A。
 
 ## 來源設定與憑證
 
@@ -131,8 +137,8 @@ source.Runtime.Credentials = rudy.EnvResolver{}
 | `Validate` | 在本機檢查設定格式與欄位組合 |
 | `CheckConnection` | 檢查連線與身分，不發起推論或委派任務 |
 | `Discover` | 列出可探索的模型或 Agent |
-| `Capabilities` | 取得來源支援的能力 |
-| `Probe` | 發出實際測試請求，可能產生費用 |
+| `Capabilities` | 模型回傳設定宣告的能力，Agent 和 Corgi 依核對過的名片回報串流能力 |
+| `Probe` | 先驗證設定。模型發出一次實際推論，可能產生費用。直連 Agent 和 Corgi 回報 `UnsupportedCapability`，不連線 |
 
 各管道依來源實際能力提供操作。若端點只能透過推論確認可用性，連線檢查不得自行改成試跑。
 
@@ -263,8 +269,10 @@ verification:
 | 回條政策 | 沒有回條 | 有回條 |
 | --- | --- | --- |
 | `required` | 未通過驗證 | 必須通過驗證 |
-| `if_present` | 政策允許缺少回條，明示未驗證 | 驗證 Rudy 能辨識的格式，驗證失敗須明示原因 |
+| `if_present` | 政策允許缺少回條，明示未驗證 | 只涵蓋部分成果時標為未驗證。竄改或無法取得公鑰時，`Run` 回報錯誤 |
 | `disabled` | 明示未驗證 | 略過回條驗證，明示未驗證 |
+
+回條與結構都未通過時，`Run` 優先回傳回條錯誤，兩項檢查結果都保留。
 
 透過 Corgi 委派預設採 `required`，直連 Agent 預設採 `if_present`，直連模型不適用回條政策。未辨識格式、缺少回條、略過驗證及驗證失敗都不得標為已驗證。消費端若允許採用未驗證的成果，須明確設定。A2A 1.0 沒有標準回條，直連 Agent 設為 `required` 時送件前即拒絕。回條有效仍須通過消費端的業務與授權檢查。
 

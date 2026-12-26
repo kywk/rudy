@@ -10,7 +10,7 @@
 
 ## 驗證順序
 
-於含當次變更的隔離副本或工作樹執行。以 [scripts/isolated.sh](../scripts/isolated.sh) 指定卡號、批號及命令，範例見[隔離與重播](../docs/tracking/p0/baseline.md#隔離與重播)。先執行卡片所需測試，再於整合版驗收。下列命令依範圍選用。P0 的跨庫探針需按[交接](../docs/tracking/handoff/start.md)另行執行。
+於含當次變更的隔離副本或工作樹執行。以 [scripts/isolated.sh](../scripts/isolated.sh) 指定卡號、批號及命令，範例見[隔離與重播](../docs/tracking/p0/baseline.md#隔離與重播)。先執行卡片所需測試，再於整合版驗收。下列命令依範圍選用。歷史探針見 [P0 驗收](../docs/tracking/handoff/p0.md)。避免同時執行多份 `tests/corgi`，以免[耗盡臨時埠](../docs/tracking/p4-tasks.md#結果)。
 
 ```sh
 go version

@@ -1,6 +1,6 @@
 # 模組設計、發布與升級
 
-Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件說明套件分工、版本政策、發布與升級。目前候選版為 `v1.0.0-rc.1`，內容見[變更紀錄](../CHANGELOG.md)。P0 的合成測試結果只適用於已驗證的相依樣本。
+Rudy 的正式模組路徑定為 `github.com/kywk/rudy`。本文件說明套件分工、版本政策、發布與升級。目前候選版為 `v1.0.0-rc.1`，內容見[變更紀錄](../CHANGELOG.md)。
 
 ## 模組與套件
 
@@ -24,17 +24,17 @@ Rudy 使用獨立 Git 儲存庫，所有套件依[單一模組決策](adr/0008-s
 
 **最低版本為 Go 1.26.0，建議工具鏈為 Go 1.26.12。** 2026-12-23 依開工後指示更新 Q36。原定 Go 1.23 的相容性評估發現，選用的官方 A2A v2.9.0、OpenAI Go v3.111.0 及 OpenTelemetry trace v1.48.0 皆宣告 Go 1.26.0。單一模組的下限適用所有管道。實際測試與校驗見 [RU-02](tracking/p0/toolchain.md)。
 
-消費端須先讓建置環境、CI 與離線建置工具支援 Go 1.26 以上，再引入 Rudy 並核對模組宣告。Bloodhound 導入時由 1.25.0 升級到 1.26.0。
+消費端須先讓建置環境、CI 與離線建置工具支援 Go 1.26 以上，再引入 Rudy 並核對模組宣告。
 
 最低版和主要開發版須分別以指定的 Go 執行檔及 `GOTOOLCHAIN=local` 驗證。根模組的 `toolchain` 提供日常開發建議版本，不能替代最低版本實測。
 
 | 用途 | 選擇原則 |
 | --- | --- |
 | HTTP、JSON、TLS | 優先採 Go 標準函式庫 |
-| OpenAI 相容端點 | 優先評估官方 Go SDK 能否支援各 Gateway、Chat Completions 與 Responses API |
-| 外部 A2A | 優先評估標準 A2A Go SDK 對 1.0、HTTP+JSON 與 JSON-RPC 的支援 |
+| OpenAI 相容端點 | 以官方 `openai-go` 支援 Chat Completions 與 Responses API |
+| 外部 A2A | 以官方 `a2a-go` 支援 A2A 1.0 HTTP+JSON 與 JSON-RPC |
 | Corgi | 使用官方 Go SDK，通用缺口依[上游優先原則](adr/0003-corgi-sdk.md)處理 |
-| JSON Schema | 選用成熟且通過契約案例的既有函式庫 |
+| JSON Schema | 使用 `github.com/santhosh-tekuri/jsonschema/v6`，行為見[結構驗證](consumer-contract.md#結構驗證) |
 | OpenTelemetry | 透過可選的觀測整合接入，核心可單獨運作 |
 
 公開介面優先使用 Rudy 的型別。選用第三方套件前，須核對其逾時、預設重試及傳輸行為能否遵守[連線與執行規則](operations.md)。例如，底層 SDK 若自行重送推論請求，必須能關閉這項行為。
@@ -53,7 +53,7 @@ Rudy 採用語意化版本（Semantic Versioning）。各階段的相容性承�
 
 每次發布附上[變更紀錄](../CHANGELOG.md)、Corgi SDK 相依版本、支援的協定版本、最低 Go 版本與必要升級步驟。消費端固定 Rudy 版本，各自安排建置與部署。
 
-P5 完成可整合候選版本，P6 以同一候選版本驗證 Bloodhound 和真實 Corgi Gateway，通過後交付 `v0.1.0`。批次升級工具在 P7 交付。實際標記版本、推送及對外發布須有相應授權，逐步做法見[維護手冊](maintenance.md#發布版本)。各版必要證據與選驗範圍見[驗收矩陣](requirements/acceptance.md)。
+實際標記版本、推送及對外發布須有相應授權，逐步做法見[維護手冊](maintenance.md#發布版本)。各版必要證據與選驗範圍見[驗收矩陣](requirements/acceptance.md)。
 
 ### 相容範圍
 

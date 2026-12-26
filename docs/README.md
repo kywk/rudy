@@ -1,23 +1,32 @@
 # Rudy 文件導覽
 
-第一次接手請讀[PM 交接與下一批啟動指令](tracking/handoff/start.md)。開發進度以[任務卡](tracking/tasks.md)為準。
+## 使用與維護
 
-| 要解決的問題 | 讀取順序 |
+| 需求 | 說明與範例 |
 | --- | --- |
-| 如何直連模型、P2 驗收了什麼？ | [模型呼叫](consumer-contract.md#直連模型) → [串流與工具範例](../examples/model/conversation.go) → [P2 約定與驗收](tracking/p2.md) |
-| 如何直連 Agent、P3 驗收了什麼？ | [Agent 呼叫](consumer-contract.md#直連-agent) → [任務保存與接續範例](../examples/agent/task.go) → [P3 約定與驗收](tracking/p3.md) |
-| 如何使用 Corgi 專案與探索？ | [Corgi 使用方式](corgi-integration.md#使用方式) → [子專案範例](../examples/corgi/provision.go) → [RU-14 約定與驗收](tracking/p4.md) |
-| 如何透過 Corgi 委派與追蹤任務？ | [受管任務](corgi-integration.md#受管任務) → [任務保存與接續範例](../examples/corgi/task.go) → [RU-15 約定與驗收](tracking/p4-tasks.md) |
-| 如何只換設定就切換來源、如何驗證成果結構？ | [統一執行](consumer-contract.md#統一執行) → [切換來源範例](../examples/runner/report.go) → [RU-16 約定與驗收](tracking/p5-run.md) |
-| 如何觀測呼叫、如何在測試中模擬來源？ | [觀測設定](operations.md#日誌指標與追蹤) → [觀測範例](../examples/observe/observe.go) → [測試範例](../examples/rudytest/consumer_test.go) → [P5 約定與驗收](tracking/p5.md) |
-| P1 提供哪些功能、如何驗收？ | [共用基礎與重播](tracking/p1.md) → [消費端範例](../examples/contract/consumer.go) → [下一批交接](tracking/handoff/start.md) |
-| P0 取得哪些實測結果？ | [P0 驗收總覽](tracking/handoff/p0.md) → [三庫基準](tracking/p0/baseline.md) → [相依選型](tracking/p0/toolchain.md) → [Corgi 差異](tracking/p0/corgi.md) → [SDK 來源](tracking/p0/sdk-source.md) → [Bloodhound 重播](tracking/p0/bloodhound.md) |
-| Rudy 提供什麼、誰負責哪些決策？ | [產品規格](requirements/spec.md) → [領域詞彙](../GLOSSARY.md) → [架構總覽](architecture/overview.md) |
-| 某一題最後怎麼決定？ | [Q1～Q48 決策追蹤](requirements/decisions.md) → [ADR 索引](../README.md#設計決策) |
-| 如何呼叫與追蹤任務？ | [消費端呼叫契約](consumer-contract.md) → [Corgi 整合契約](corgi-integration.md) → [連線與執行規則](operations.md) |
-| 要先做哪一批、哪些工作能平行？ | [分批計畫與跨庫分工](tracking/implementation-plan.md) → [任務卡](tracking/tasks.md) |
-| 何時可以交付或升級？ | [變更紀錄](../CHANGELOG.md) → [驗收矩陣](requirements/acceptance.md) → [模組設計、發布與升級](release.md) |
-| 如何發布、協助升級或排除故障？ | [維護手冊](maintenance.md) → [批次升級](release.md#跨專案批次升級) → [真實 Gateway 驗收](../tests/gateway/README.md) |
-| 如何在儲存庫內工作？ | [AGENTS.md](../AGENTS.md) → [技術](../.agent-rules/tech-stack.md)、[結構](../.agent-rules/project-structure.md)、[派工](../.agent-rules/tracking.md)、[驗證](../.agent-rules/verification.md) |
+| 第一次呼叫 | [AI 對話網站](chat-example.md) · [注入 Runner](../examples/contract/consumer.go) · [切換來源](../examples/runner/report.go) |
+| 模型與 Agent | [呼叫契約](consumer-contract.md) · [模型串流](../examples/model/conversation.go) · [任務接續](../examples/agent/task.go) |
+| Corgi | [整合契約](corgi-integration.md) · [建立子專案](../examples/corgi/provision.go) · [受管任務](../examples/corgi/task.go) |
+| 連線與觀測 | [執行規則](operations.md) · [觀測範例](../examples/observe/observe.go) · [模擬服務](../examples/rudytest/consumer_test.go) |
+| 發布與升級 | [變更紀錄](../CHANGELOG.md) · [相容範圍](release.md#相容範圍) · [維護手冊](maintenance.md) |
 
-規格描述產品承諾，契約描述可觀察行為，ADR 說明取捨。任務卡記錄進度與證據，驗收矩陣定義通過條件。可用的功能與版本以[變更紀錄](../CHANGELOG.md)為準。
+## 設計與驗收
+
+[產品規格](requirements/spec.md)定義預期行為，[架構](architecture/overview.md)說明套件邊界，[驗收矩陣](requirements/acceptance.md)列出通過條件。精確的 Go 簽章與保存格式見[公開介面清單](../tests/api/api.txt)和[格式樣本](../tests/api/testdata)。
+
+開發時參考[專案規範](../AGENTS.md)。查詢進度與歷次驗收請看[交接](tracking/handoff/start.md)、[任務卡](tracking/tasks.md)與[分批計畫](tracking/implementation-plan.md)。
+
+## 設計決策
+
+[Q1～Q48](requirements/decisions.md)對照需求、契約與驗收案例。
+
+- [領域詞彙](../GLOSSARY.md)
+- [0001　消費端各自引入與升級 Rudy](adr/0001-embedded-go-library.md)
+- [0002　消費端決定來源與備援](adr/0002-consumer-routing.md)
+- [0003　透過 Corgi 官方 SDK 整合](adr/0003-corgi-sdk.md)
+- [0004　保留統一呼叫與專用介面](adr/0004-invocation-interfaces.md)
+- [0005　消費端保存任務紀錄並決定是否重派](adr/0005-task-recovery.md)
+- [0006　分開處理中斷等待、任務取消與停止查證](adr/0006-cancellation-and-stop.md)
+- [0007　分開回報執行狀態與結果驗證](adr/0007-execution-and-verification.md)
+- [0008　以單一 Go Module 發布各管道](adr/0008-single-go-module.md)
+- [0009　逐管道驗收並移除重複的通訊實作](adr/0009-consumer-cutover.md)

@@ -190,7 +190,7 @@ git branch -d release/v1.0.0-rc.1
 | `skipped` | 沒有使用 Rudy。若列出 `legacy_corgi_path`，仍須改用正式的 Corgi SDK 路徑 |
 | `unverified`，`checks_missing` | 沒有設定檢查。補上 `checks` 後重跑，驗證前不要套用修補檔 |
 | `blocked`，`replace_active` | 移除對 Rudy 或 Corgi SDK 的本機替換，改用正式版本 |
-| `blocked`，`legacy_corgi_path` | 將舊的 Corgi SDK 匯入路徑改為 `github.com/kywk/corgi/sdks/go` |
+| `blocked`，`legacy_corgi_path` | 檢查其他 GitHub 擁有者的 `corgi/sdks/go` 相依，確認可遷移後改用 `github.com/kywk/corgi/sdks/go` |
 | `blocked`，`downgrade` | 目標版本低於現用版本，確認指定的版號 |
 | `failed`，`checks_failed` | 比較升級前後的結果。升級前就失敗時，先確認本機是否缺少檢查需要的工具，排除後才視為專案原有問題。其餘對照變更紀錄 |
 | `failed`，`version_mismatch` | 更新後實際採用的版本與指定不同。比對報告的版本表，找出拉高版本的相依。模組沒有程式引用 Rudy 時也會發生，確認是否仍需要這個相依 |

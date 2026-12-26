@@ -80,7 +80,7 @@ if result.Task != nil {
 | `Cancel`、`ConfirmStop` | 要求取消一次，再查詢程序停止與資源釋放的證據 |
 
 - 除 `Send` 與 `Stream` 外，操作依任務紀錄進行，別名暫停不影響。仍由 Gateway 依目前憑證決定是否授權。
-- 採用成果前須確認 `Verification.Status` 為 `verified`。`Status` 為 `completed` 不代表回條有效。原因為 `receipt_keys_unavailable` 時可再次查件。
+- 預設政策要求 `Verification.Status` 為 `verified`。若明確選用其他[回條政策](consumer-contract.md#結果驗證與執行回條)，仍須核對未驗證原因。`Status` 為 `completed` 不代表回條有效。原因為 `receipt_keys_unavailable` 時可再次查件。
 - 回條只涵蓋一個 JSON 片段。Agent 應以單一 JSON 交付成果，另附文字或檔案時不算完整驗證。
 - 目標設有業務契約時，送件前驗證輸入，不符為 `input_contract_mismatch`。將指示放入 JSON 輸入，不使用 `Instruction` 或附件，否則 Agent 收到的輸入會變成 `{"parts": […]}`。`Metadata` 不會轉交，Rudy 會在送件前拒絕。
 - 用量由 Agent 自行回報，不受回條保護。沒有回報、失敗或取消時為未知。同一任務可能多次回報，以任務識別碼去重。
