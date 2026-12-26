@@ -23,9 +23,9 @@
 | Bloodhound | `main` | `321a1ac` | 真實模型與真實 Agent。正式升級前須讓靜態腳本接受 RC 版號 |
 | Charlotte | `main` | `406d24d` | 真實服務。含新的客服畫面，RC 回歸使用較早的 `67226fc` |
 | Whippet | `main` | `3431a44` | 映像建置、Worker adapter、MCP 選測 |
-| Airedale | `main` | `32c8fe3` | 產品對真實 Gateway 的 RC 驗收、實站版號與在途任務。原先失敗的 3 項選配資料庫測試已修正並通過 |
+| Airedale | `main` | `22cb395` | 產品對真實 Gateway 的 RC 驗收、實站版號與在途任務。原先失敗的 3 項選配資料庫測試已修正並通過 |
 
-Airedale 已切換 Corgi 正式派工，保留 legacy 回退。Whippet、Airedale 與 Corgi 於 2026-12-26 移除沒有呼叫點的程式，各庫只留 `main`，Corgi 的 GitHub 預設分支已改為 `main`。Charlotte 在 `67226fc` 已補上直連 Agent 完成卻沒有成果時查原任務一次。收到 HTTP 503 不再查，撤權後不查。Charlotte 的模型、附件辨識、外部 Agent 與 Corgi 呼叫使用 Rudy，embeddings 與 OCR 維持自有程式。
+Airedale 的 Corgi 派工只保留 Rudy 一條路徑，legacy 開關與舊紀錄格式已於 2026-12-26 移除。Whippet、Airedale 與 Corgi 於 2026-12-26 移除沒有呼叫點的程式，各庫只留 `main`，Corgi 的 GitHub 預設分支已改為 `main`。Charlotte 在 `67226fc` 已補上直連 Agent 完成卻沒有成果時查原任務一次。收到 HTTP 503 不再查，撤權後不查。Charlotte 的模型、附件辨識、外部 Agent 與 Corgi 呼叫使用 Rudy，embeddings 與 OCR 維持自有程式。
 
 ## 接手基準
 
