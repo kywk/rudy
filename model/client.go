@@ -22,7 +22,7 @@ type Client struct {
 // New 只檢查設定，不連線、不取得憑證。來源種類不是模型時回報 InvalidConfig。
 func New(source rudy.Source) (*Client, error) {
 	if source.Kind != rudy.SourceModel {
-		return nil, rudy.InvalidConfig
+		return nil, &rudy.Error{Kind: rudy.InvalidConfig, Reason: "Kind must be model"}
 	}
 	client, err := transport.New(source)
 	if err != nil {

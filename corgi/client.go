@@ -98,18 +98,21 @@ var externalID = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 // New 只檢查設定，不連線、不取得憑證。來源種類不是 Corgi 時回報 InvalidConfig。
 func New(source rudy.Source) (*Client, error) {
 	if source.Kind != rudy.SourceCorgi {
-		return nil, rudy.InvalidConfig
+		return nil, refused(rudy.InvalidConfig, "Kind must be corgi")
 	}
 	if err := source.Validate(); err != nil {
 		return nil, err
 	}
 	config := *source.Corgi
-	if source.CredentialRef == "" || source.Runtime.Credentials == nil || !segment(config.Alias) {
-		return nil, rudy.InvalidConfig
+	if source.CredentialRef == "" || source.Runtime.Credentials == nil {
+		return nil, refused(rudy.InvalidConfig, "CredentialRef and Runtime.Credentials are required for corgi sources")
+	}
+	if !segment(config.Alias) {
+		return nil, refused(rudy.InvalidConfig, "Corgi.Alias is not a valid path segment")
 	}
 	if config.ProjectID != "" && !segment(config.ProjectID) ||
 		config.ProjectID == "" && (!segment(config.ParentProjectID) || !externalID.MatchString(config.ExternalProjectID)) {
-		return nil, rudy.InvalidConfig
+		return nil, refused(rudy.InvalidConfig, "Corgi project identifiers are invalid")
 	}
 	// 傳輸層每次請求都會解析憑證，改由 context 提供，整次操作才會使用同一份。
 	pinned := source

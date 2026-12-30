@@ -47,14 +47,14 @@ type CardTrust struct {
 // 名片位址未核准時，由需要名片的操作回報 EndpointDenied。
 func New(source rudy.Source) (*Client, error) {
 	if source.Kind != rudy.SourceAgent {
-		return nil, rudy.InvalidConfig
+		return nil, &rudy.Error{Kind: rudy.InvalidConfig, Reason: "Kind must be agent"}
 	}
 	client, err := transport.New(source)
 	if err != nil {
 		return nil, err
 	}
 	if source.CardTrust.SigningKeyRef != "" && source.Runtime.Credentials == nil {
-		return nil, rudy.InvalidConfig
+		return nil, &rudy.Error{Kind: rudy.InvalidConfig, Reason: "CardTrust.SigningKeyRef requires Runtime.Credentials"}
 	}
 	api, err := a2a.New(source.Endpoint, client)
 	if err != nil {

@@ -96,3 +96,72 @@ func TestResolvers(t *testing.T) {
 		}
 	}
 }
+
+// 每種設定錯誤都指出欄位，且不帶入設定值。
+func TestValidateReasons(t *testing.T) {
+	const secret = "synthetic-secret"
+	negative := -1
+	for _, test := range []struct {
+		field string
+		kind  ErrorKind
+		edit  func(*Source)
+	}{
+		{"ID", InvalidConfig, func(s *Source) { s.ID = "" }},
+		{"ID", InvalidConfig, func(s *Source) { s.ID = " " + secret }},
+		{"Version", InvalidConfig, func(s *Source) { s.Version = "" }},
+		{"Kind", InvalidConfig, func(s *Source) { s.Kind = secret }},
+		{"MaxReadRetries", InvalidConfig, func(s *Source) { s.MaxReadRetries = &negative }},
+		{"Timeouts.StreamIdle", InvalidConfig, func(s *Source) { s.Timeouts.StreamIdle = -1 }},
+		{"ReceiptPolicy", InvalidConfig, func(s *Source) { s.ReceiptPolicy = secret }},
+		{"Protocol", InvalidConfig, func(s *Source) { s.Protocol = Responses }},
+		{"Model", InvalidConfig, func(s *Source) { s.Model = secret }},
+		{"Capabilities", InvalidConfig, func(s *Source) { s.Capabilities = []Capability{secret} }},
+		{"Corgi", InvalidConfig, func(s *Source) { s.Corgi = &CorgiConfig{Alias: secret} }},
+		{"Model", InvalidConfig, func(s *Source) { s.Kind = SourceModel }},
+		{"Protocol", InvalidConfig, func(s *Source) { s.Kind, s.Model = SourceModel, secret }},
+		{"Capabilities", InvalidConfig, func(s *Source) {
+			s.Kind, s.Model, s.Protocol, s.Capabilities = SourceModel, secret, Responses, []Capability{secret}
+		}},
+		{"ReceiptPolicy", InvalidConfig, func(s *Source) {
+			s.Kind, s.Model, s.Protocol, s.ReceiptPolicy = SourceModel, secret, Responses, ReceiptRequired
+		}},
+		{"CardTrust", InvalidConfig, func(s *Source) { s.Kind, s.CardTrust.SigningKeyRef = SourceModel, secret }},
+		{"Corgi", InvalidConfig, func(s *Source) { s.Kind = SourceCorgi }},
+		{"Protocol", InvalidConfig, func(s *Source) {
+			s.Kind, s.Corgi, s.Protocol = SourceCorgi, &CorgiConfig{Alias: secret}, A2AHTTPJSON
+		}},
+		{"Corgi.Alias", InvalidConfig, func(s *Source) { s.Kind, s.Corgi = SourceCorgi, &CorgiConfig{ProjectID: secret} }},
+		{"Corgi.ProjectID", InvalidConfig, func(s *Source) {
+			s.Kind, s.Corgi = SourceCorgi, &CorgiConfig{Alias: secret, ProjectID: secret + " "}
+		}},
+		{"ProjectID", InvalidConfig, func(s *Source) { s.Kind, s.Corgi = SourceCorgi, &CorgiConfig{Alias: secret} }},
+		{"Endpoint", InvalidConfig, func(s *Source) { s.Endpoint = "ftp://" + secret }},
+		{"Endpoint", EndpointDenied, func(s *Source) { s.Endpoint = "http://" + secret }},
+		{"Network.Allowlist", InvalidConfig, func(s *Source) { s.Network.Allowlist = []string{secret + "/"} }},
+		{"Network.PrivateHTTPEndpoints", InvalidConfig, func(s *Source) { s.Network.PrivateHTTPEndpoints = []string{"https://" + secret} }},
+		{"Network.ProxyURL", InvalidConfig, func(s *Source) { s.Network.ProxyURL = "https://" + secret + "/path" }},
+		{"Network.ProxyURL", EndpointDenied, func(s *Source) { s.Network.ProxyURL = "http://" + secret }},
+		{"Network.PinnedAddress", InvalidConfig, func(s *Source) { s.Network.PinnedAddress = secret }},
+		{"Network.PinnedAddress", EndpointDenied, func(s *Source) { s.Network.PinnedAddress = "10.0.0.1" }},
+		{"Network.MaxResponseBytes", InvalidConfig, func(s *Source) { s.Network.MaxResponseBytes = -2 }},
+		{"APIKeyHeader", InvalidConfig, func(s *Source) { s.APIKeyHeader = secret }},
+		{"APIKeyHeader", InvalidConfig, func(s *Source) { s.CredentialRef, s.APIKeyHeader = secret, "Cookie" }},
+		{"Network.Headers", InvalidConfig, func(s *Source) { s.Network.Headers = http.Header{"X-Token": {secret}} }},
+		{"Network.Headers", InvalidConfig, func(s *Source) { s.Network.Headers = http.Header{"X-Team": {secret + "\n"}} }},
+		{"CardTrust.Digest", InvalidConfig, func(s *Source) { s.CardTrust.Digest = secret }},
+		{"CardTrust.URL", InvalidConfig, func(s *Source) { s.CardTrust.URL = secret }},
+		{"CardTrust.URL", EndpointDenied, func(s *Source) { s.CardTrust.URL = "https://" + secret }},
+	} {
+		s := Source{ID: "synthetic", Version: "1", Kind: SourceAgent, Endpoint: "https://agent.invalid"}
+		test.edit(&s)
+		err := s.Validate()
+		var detail *Error
+		if !errors.As(err, &detail) || !errors.Is(err, test.kind) {
+			t.Errorf("%s：%v", test.field, err)
+			continue
+		}
+		if !strings.Contains(detail.Reason, test.field) || strings.Contains(detail.Reason+err.Error(), secret) {
+			t.Errorf("%s：Reason = %q", test.field, detail.Reason)
+		}
+	}
+}
