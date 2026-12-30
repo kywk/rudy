@@ -87,6 +87,22 @@ func NeedsAction(state string) bool {
 	return state == string(sdk.TaskStateInputRequired) || state == string(sdk.TaskStateAuthRequired)
 }
 
+// ActionRequired 說明停在需要輸入或授權的任務，繼續等待不會有進展。其他狀態回傳 nil。
+func ActionRequired(result rudy.Result) error {
+	state, _ := State(result)
+	if !NeedsAction(state) {
+		return nil
+	}
+	return &rudy.Error{Kind: rudy.UnsupportedCapability, SourceCode: state, Reason: "task requires caller action"}
+}
+
+// Keep 回傳紀錄中已確認的狀態與識別碼。
+func Keep(record rudy.TaskRecord) rudy.Result {
+	result := NewResult(record.Status)
+	result.TaskID, result.Task = record.TaskID, &record
+	return result
+}
+
 // decodeTask 逐層解析。取得任務識別碼即確認受理，之後的格式問題
 // 不影響已確認的識別碼與狀態。欄位重複的部分一律不採用。
 func decodeTask(raw json.RawMessage) (rudy.Result, bool) {

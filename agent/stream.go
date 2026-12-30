@@ -48,7 +48,7 @@ func (c *Client) stream(ctx, live context.Context, req rudy.Request, opts rudy.R
 func (c *Client) subscribe(ctx, live context.Context, record rudy.TaskRecord, onEvent func(context.Context, rudy.Event) error) (rudy.Result, error) {
 	target, err := c.checkTask(record)
 	if err != nil {
-		return keep(record), err
+		return a2a.Keep(record), err
 	}
 	live, cancel := c.policy.WaitContext(live)
 	defer cancel()
@@ -61,7 +61,7 @@ func (c *Client) subscribe(ctx, live context.Context, record rudy.TaskRecord, on
 		return err
 	})
 	if err != nil {
-		return keep(record), err
+		return a2a.Keep(record), err
 	}
 	result, err, failed := follow(ctx, events, record.RequestID, nil, onEvent)
 	record.Status = result.Status
@@ -95,7 +95,7 @@ func follow(ctx context.Context, events *a2a.Stream, requestID string, onTask fu
 		}
 		if events.Done() {
 			result = events.Result()
-			return result, needsAction(result), nil
+			return result, a2a.ActionRequired(result), nil
 		}
 	}
 }

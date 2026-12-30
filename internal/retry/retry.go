@@ -150,6 +150,24 @@ func Wait(ctx context.Context, d time.Duration) error {
 	return Classify(ctx.Err())
 }
 
+// 輪詢間隔由 minPoll 起倍增，上限為 maxPoll。
+const (
+	minPoll = 250 * time.Millisecond
+	maxPoll = 10 * time.Second
+)
+
+// Poll 立即呼叫一次 check，之後依間隔重複，直到完成、發生錯誤或 ctx 中斷。
+func Poll(ctx context.Context, check func() (done bool, err error)) error {
+	for delay := minPoll; ; delay = min(2*delay, maxPoll) {
+		if done, err := check(); done || err != nil {
+			return err
+		}
+		if err := Wait(ctx, delay); err != nil {
+			return err
+		}
+	}
+}
+
 // LostResponse 僅在請求已送出且回應遺失時使用。不可從底層錯誤推斷是否已送出。
 func LostResponse(record rudy.TaskRecord, cause error) (rudy.Result, error) {
 	err := Classify(cause)

@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"math"
 
 	sdk "github.com/a2aproject/a2a-go/v2/a2a"
@@ -14,9 +13,6 @@ import (
 	"github.com/kywk/rudy/internal/retry"
 	"github.com/kywk/rudy/internal/transport"
 )
-
-// errIdle 只作為取消原因，用來區分閒置逾時與呼叫端取消。
-var errIdle = errors.New("stream idle")
 
 // Stream 是已開啟的事件串流，不可並行使用，結束時須呼叫 Close。
 type Stream struct {
@@ -142,13 +138,12 @@ func (r activeReader) Read(p []byte) (int, error) {
 // read 回傳下一筆 SSE 的 data 原文。只在等待來源時計算閒置，
 // 呼叫端處理事件的時間不計入。
 func (s *Stream) read() ([]byte, error) {
-	if err := s.interrupted(); err != nil {
+	if err := retry.Interrupted(s.ctx); err != nil {
 		return nil, err
 	}
-	waiting, active, stop := s.policy.StreamContext(s.ctx)
-	unhook := context.AfterFunc(waiting, func() { s.cancel(errIdle) })
+	active, stop := s.policy.WatchIdle(s.ctx, s.cancel)
+	defer stop()
 	s.active = active
-	defer func() { unhook(); stop() }()
 
 	var data []byte
 	for s.lines.Scan() {
@@ -165,7 +160,7 @@ func (s *Stream) read() ([]byte, error) {
 		}
 		data = append(data, bytes.TrimPrefix(value, []byte(" "))...)
 	}
-	if err := s.interrupted(); err != nil {
+	if err := retry.Interrupted(s.ctx); err != nil {
 		return nil, err
 	}
 	// 有些來源在最後一筆事件後直接關閉連線，沒有送出空行。
@@ -176,17 +171,10 @@ func (s *Stream) read() ([]byte, error) {
 	return nil, s.ex.fail(rudy.Unavailable, "")
 }
 
-func (s *Stream) interrupted() error {
-	if context.Cause(s.ctx) == errIdle {
-		return context.DeadlineExceeded
-	}
-	return s.ctx.Err()
-}
-
 // splitLines 接受 LF、CRLF 與 CR。CR 立即結束該行，隨後的 LF 於下次略過，
-// 避免只用 CR 的來源延後交付。
+// 避免只用 CR 的來源延後交付。一行分多次收到時從上次的位置繼續找，不重掃整個緩衝區。
 func splitLines() bufio.SplitFunc {
-	skip := false
+	skip, scanned := false, 0
 	return func(data []byte, atEOF bool) (int, []byte, error) {
 		start := 0
 		if skip && len(data) > 0 {
@@ -196,13 +184,16 @@ func splitLines() bufio.SplitFunc {
 			}
 		}
 		rest := data[start:]
-		if i := bytes.IndexAny(rest, "\r\n"); i >= 0 {
-			skip = rest[i] == '\r'
+		if i := bytes.IndexAny(rest[scanned:], "\r\n"); i >= 0 {
+			i += scanned
+			skip, scanned = rest[i] == '\r', 0
 			return start + i + 1, rest[:i], nil
 		}
 		if atEOF && len(rest) > 0 {
+			scanned = 0
 			return len(data), rest, nil
 		}
+		scanned = len(rest)
 		return start, nil, nil
 	}
 }

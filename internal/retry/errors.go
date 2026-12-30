@@ -17,6 +17,11 @@ import (
 	"github.com/kywk/rudy"
 )
 
+// Rejected 只列可確認來源未執行的狀態碼，其餘一律視為結果不明。
+func Rejected(status int) bool {
+	return status/100 == 4 && status != http.StatusRequestTimeout || status == http.StatusNotImplemented
+}
+
 // HTTP 只接收協定層抽出的非機密代碼和追蹤識別碼，不接收本文或完整標頭。
 func HTTP(status int, code, trace, retryAfter string) *rudy.Error {
 	var kind rudy.ErrorKind

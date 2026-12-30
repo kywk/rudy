@@ -147,9 +147,7 @@ func (ex *exchange) outcome(ctx context.Context, cause error) error {
 }
 
 // rejected 表示可確認 Gateway 未執行，本文讀取中斷也不改變結論。
-func (ex *exchange) rejected() bool {
-	return ex.status/100 == 4 && ex.status != http.StatusRequestTimeout || ex.status == http.StatusNotImplemented
-}
+func (ex *exchange) rejected() bool { return retry.Rejected(ex.status) }
 
 // delivery 說明未取得可用回覆的請求是否已送達。
 func (ex *exchange) delivery() rudy.Status {

@@ -105,37 +105,6 @@ func TestWaitBackoff(t *testing.T) {
 	})
 }
 
-// 間隔上限 10 秒，需要約 26 秒。
-func TestWaitBackoffCap(t *testing.T) {
-	t.Parallel()
-	if testing.Short() {
-		t.Skip("-short 略過長時間輪詢")
-	}
-	f := newFake(t, httpJSON)
-	f.on(polling(7, taskJSON(taskID, "TASK_STATE_COMPLETED")))
-	source := f.source()
-	client := newClient(t, source)
-	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
-	defer cancel()
-	start := time.Now()
-	if _, err := client.Wait(ctx, savedRecord(source, rudy.StatusAccepted)); err != nil {
-		t.Fatalf("Wait: %v", err)
-	}
-	calls := f.ops(opGet)
-	if len(calls) != 8 {
-		t.Fatalf("查件 %d 次", len(calls))
-	}
-	if d := calls[0].at.Sub(start); d > 200*time.Millisecond {
-		t.Errorf("首次查件延遲 %v", d)
-	}
-	if gap := calls[6].at.Sub(calls[5].at); gap < 7600*time.Millisecond || gap > 9500*time.Millisecond {
-		t.Errorf("第 6 個間隔 %v，預期約 8s", gap)
-	}
-	if gap := calls[7].at.Sub(calls[6].at); gap < 9500*time.Millisecond || gap > 12*time.Second {
-		t.Errorf("第 7 個間隔 %v，預期上限 10s", gap)
-	}
-}
-
 func TestWaitNeedsInput(t *testing.T) {
 	t.Parallel()
 	for _, state := range []string{"TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED"} {

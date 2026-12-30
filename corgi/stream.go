@@ -12,9 +12,6 @@ import (
 	"github.com/kywk/rudy/internal/transport"
 )
 
-// errIdle 只作為取消原因，用來區分閒置逾時與呼叫端取消。
-var errIdle = errors.New("stream idle")
-
 // eventBody 回報收到的位元組，並記下讀取錯誤以區分中斷與格式錯誤。
 type eventBody struct {
 	io.ReadCloser
@@ -104,12 +101,11 @@ func (e *events) next() (rudy.Event, error) {
 
 // read 只在等待來源時計算閒置，呼叫端處理事件的時間不計入。
 func (e *events) read() ([]byte, error) {
-	if err := e.interrupted(); err != nil {
+	if err := retry.Interrupted(e.ctx); err != nil {
 		return nil, err
 	}
-	waiting, active, stop := e.policy.StreamContext(e.ctx)
-	unhook := context.AfterFunc(waiting, func() { e.cancel(errIdle) })
-	defer func() { unhook(); stop() }()
+	active, stop := e.policy.WatchIdle(e.ctx, e.cancel)
+	defer stop()
 	body := e.ex.events
 	body.active = active
 	raw, err := e.stream.NextRaw()
@@ -119,17 +115,10 @@ func (e *events) read() ([]byte, error) {
 	if !errors.Is(err, body.err) {
 		return nil, e.ex.fail(rudy.InvalidResponse)
 	}
-	if err := e.interrupted(); err != nil {
+	if err := retry.Interrupted(e.ctx); err != nil {
 		return nil, err
 	}
 	return nil, e.ex.fail(rudy.Unavailable)
-}
-
-func (e *events) interrupted() error {
-	if context.Cause(e.ctx) == errIdle {
-		return context.DeadlineExceeded
-	}
-	return e.ctx.Err()
 }
 
 // sendStream 送件並讀到任務結束。ctx 供回呼使用，live 供 Rudy 的請求使用，另加整體期限。
@@ -185,7 +174,7 @@ func (c *Client) subscribe(ctx, live context.Context, record rudy.TaskRecord, on
 	defer cancel()
 	first, err := c.begin(live, record)
 	if err != nil {
-		return keep(record), err
+		return a2a.Keep(record), err
 	}
 	// 唯讀操作可重試，但取得標頭的期限與送件相同。
 	policy := c.policy
@@ -200,7 +189,7 @@ func (c *Client) subscribe(ctx, live context.Context, record rudy.TaskRecord, on
 		return err
 	})
 	if err != nil {
-		return keep(record), err
+		return a2a.Keep(record), err
 	}
 	ended, err, failed := follow(ctx, e, record.RequestID, nil, onEvent)
 	result, _ := present(e.result())
@@ -247,7 +236,7 @@ func follow(ctx context.Context, e *events, requestID string, onTask func(string
 			}
 		}
 		if e.Done() {
-			err := needsAction(e.result())
+			err := a2a.ActionRequired(e.result())
 			return err == nil, err, nil
 		}
 	}

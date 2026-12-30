@@ -85,7 +85,7 @@ func undelivered(sent bool, resp *http.Response) rudy.Status {
 	switch {
 	case resp == nil && !sent:
 		return rudy.StatusNotSent
-	case resp != nil && rejected(resp.StatusCode):
+	case resp != nil && retry.Rejected(resp.StatusCode):
 		return rudy.StatusRejected
 	}
 	return rudy.StatusUnknown
@@ -101,9 +101,9 @@ func call(ctx context.Context, send func(...option.RequestOption) error) (body [
 // 或讀取中斷，仍依狀態碼分類。
 func requestError(ctx context.Context, resp *http.Response, err error) error {
 	switch {
-	case resp != nil && rejected(resp.StatusCode):
+	case resp != nil && retry.Rejected(resp.StatusCode):
 	case err != nil && ctx.Err() != nil:
-		return interrupted(ctx)
+		return retry.Interrupted(ctx)
 	case resp == nil || resp.StatusCode/100 == 2:
 		return err
 	}
@@ -113,11 +113,6 @@ func requestError(ctx context.Context, resp *http.Response, err error) error {
 		code = detail.Code
 	}
 	return retry.HTTP(resp.StatusCode, code, resp.Header.Get("X-Request-Id"), resp.Header.Get("Retry-After"))
-}
-
-// rejected 只列可確認來源未執行的狀態碼，其餘一律視為結果不明。
-func rejected(status int) bool {
-	return status/100 == 4 && status != http.StatusRequestTimeout || status == http.StatusNotImplemented
 }
 
 func invalidResponse(resp *http.Response, code string) *rudy.Error {

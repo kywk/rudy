@@ -96,16 +96,30 @@ func (c *Cards) Fetch(ctx context.Context) (Card, error) {
 	for _, e := range in.Capabilities.Extensions {
 		card.Extensions = card.Extensions || e.Required
 	}
-	modes := in.InputModes
-	for _, skill := range in.Skills {
-		modes = append(modes, skill.InputModes...)
-	}
-	for _, mode := range modes {
-		if !slices.Contains(card.InputModes, mode) {
-			card.InputModes = append(card.InputModes, mode)
+	card.InputModes = InputModes(in.InputModes, in.Skills)
+	return card, nil
+}
+
+// Skill 是名片技能中與輸入有關的欄位。
+type Skill struct {
+	InputModes []string `json:"inputModes"`
+}
+
+// InputModes 依序合併預設與各技能的輸入類型，不重複。
+func InputModes(defaults []string, skills []Skill) []string {
+	var merged []string
+	add := func(modes []string) {
+		for _, mode := range modes {
+			if !slices.Contains(merged, mode) {
+				merged = append(merged, mode)
+			}
 		}
 	}
-	return card, nil
+	add(defaults)
+	for _, skill := range skills {
+		add(skill.InputModes)
+	}
+	return merged
 }
 
 // get 不使用 SDK 的名片解析器，因為它會放行缺少簽章的名片。
@@ -142,10 +156,8 @@ type cardFields struct {
 			Required bool `json:"required"`
 		} `json:"extensions"`
 	} `json:"capabilities"`
-	InputModes []string `json:"defaultInputModes"`
-	Skills     []struct {
-		InputModes []string `json:"inputModes"`
-	} `json:"skills"`
+	InputModes []string    `json:"defaultInputModes"`
+	Skills     []Skill     `json:"skills"`
 	Signatures []signature `json:"signatures"`
 }
 

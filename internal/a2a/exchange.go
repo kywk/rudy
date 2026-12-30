@@ -82,7 +82,7 @@ func (ex *exchange) payload(ctx context.Context, protocol rudy.Protocol) ([]byte
 		return nil, rudy.StatusNotSent, rudy.InvalidRequest
 	case ex.status == 0 && !ex.sent:
 		return nil, rudy.StatusNotSent, ex.interrupted(ctx)
-	case ex.status/100 == 4 && ex.status != http.StatusRequestTimeout || ex.status == http.StatusNotImplemented:
+	case retry.Rejected(ex.status):
 		// 可確認來源未執行，本文讀取中斷也不改變結論。
 		return nil, rudy.StatusRejected, ex.httpError(protocol)
 	case ex.err != nil:

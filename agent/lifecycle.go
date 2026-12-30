@@ -2,17 +2,10 @@ package agent
 
 import (
 	"context"
-	"time"
 
 	"github.com/kywk/rudy"
 	"github.com/kywk/rudy/internal/a2a"
 	"github.com/kywk/rudy/internal/retry"
-)
-
-// 等待期間的查件間隔由 minPoll 起倍增。
-const (
-	minPoll = 250 * time.Millisecond
-	maxPoll = 10 * time.Second
 )
 
 // check 在取得憑證與連線前核對紀錄屬於目前來源，並固定查件的目的地。
@@ -38,13 +31,6 @@ func (c *Client) checkTask(record rudy.TaskRecord) (rudy.Target, error) {
 	return target, err
 }
 
-// keep 回傳紀錄中已確認的狀態與識別碼。
-func keep(record rudy.TaskRecord) rudy.Result {
-	result := a2a.NewResult(record.Status)
-	result.TaskID, result.Task = record.TaskID, &record
-	return result
-}
-
 // adopt 採用該任務的回覆並更新紀錄。狀態無法辨識時保留紀錄原值。
 func adopt(record rudy.TaskRecord, result rudy.Result) rudy.Result {
 	if _, known := a2a.State(result); known {
@@ -54,19 +40,10 @@ func adopt(record rudy.TaskRecord, result rudy.Result) rudy.Result {
 	return result
 }
 
-// needsAction 說明停在需要輸入或授權的任務，繼續等待不會有進展。
-func needsAction(result rudy.Result) error {
-	state, _ := a2a.State(result)
-	if !a2a.NeedsAction(state) {
-		return nil
-	}
-	return &rudy.Error{Kind: rudy.UnsupportedCapability, SourceCode: state, Reason: "task requires caller action"}
-}
-
 func (c *Client) get(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
 	target, err := c.checkTask(record)
 	if err != nil {
-		return keep(record), err
+		return a2a.Keep(record), err
 	}
 	var reply rudy.Result
 	var status rudy.Status
@@ -75,27 +52,22 @@ func (c *Client) get(ctx context.Context, record rudy.TaskRecord) (rudy.Result, 
 		return err
 	})
 	if status != rudy.StatusAccepted {
-		return keep(record), err
+		return a2a.Keep(record), err
 	}
 	return adopt(record, reply), err
 }
 
-func (c *Client) wait(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
+func (c *Client) wait(ctx context.Context, record rudy.TaskRecord) (result rudy.Result, err error) {
 	ctx, cancel := c.policy.WaitContext(ctx)
 	defer cancel()
-	for delay := minPoll; ; delay = min(2*delay, maxPoll) {
-		result, err := c.get(ctx, record)
-		if err != nil || result.Status != rudy.StatusAccepted {
-			return result, err
-		}
-		if err := needsAction(result); err != nil {
-			return result, err
-		}
-		if err := retry.Wait(ctx, delay); err != nil {
-			return result, err
+	err = retry.Poll(ctx, func() (bool, error) {
+		if result, err = c.get(ctx, record); err != nil || result.Status != rudy.StatusAccepted {
+			return true, err
 		}
 		record = *result.Task
-	}
+		return false, a2a.ActionRequired(result)
+	})
+	return result, err
 }
 
 func (c *Client) recover(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
@@ -103,17 +75,17 @@ func (c *Client) recover(ctx context.Context, record rudy.TaskRecord) (rudy.Resu
 		return c.get(ctx, record)
 	}
 	if _, err := c.check(record); err != nil {
-		return keep(record), err
+		return a2a.Keep(record), err
 	}
 	record.Status = rudy.StatusUnknown
 	_, err := retry.LostResponse(record, rudy.UnsupportedCapability)
-	return keep(record), err
+	return a2a.Keep(record), err
 }
 
 func (c *Client) cancel(ctx context.Context, record rudy.TaskRecord) (rudy.Result, error) {
 	target, err := c.checkTask(record)
 	if err != nil {
-		return keep(record), err
+		return a2a.Keep(record), err
 	}
 	var reply rudy.Result
 	status := rudy.StatusNotSent
@@ -134,5 +106,5 @@ func (c *Client) cancel(ctx context.Context, record rudy.TaskRecord) (rudy.Resul
 		// 任務已受理，不明的是取消結果。以空白紀錄補上 UnknownOutcome，不影響任務狀態。
 		_, err = retry.LostResponse(rudy.TaskRecord{}, err)
 	}
-	return keep(record), err
+	return a2a.Keep(record), err
 }

@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptrace"
@@ -20,23 +19,11 @@ import (
 	"github.com/openai/openai-go/v3/packages/ssestream"
 )
 
-// errIdle 只作為取消原因，用來區分閒置逾時與呼叫端取消。
-var errIdle = errors.New("stream idle")
-
-func interrupted(ctx context.Context) error {
-	if context.Cause(ctx) == errIdle {
-		return context.DeadlineExceeded
-	}
-	return ctx.Err()
-}
-
 // idleTimer 只在等待來源時計時，呼叫端處理事件的時間不算閒置。
 type idleTimer struct{ active, stop func() }
 
 func (t *idleTimer) start(ctx context.Context, cancel context.CancelCauseFunc, policy retry.Policy) {
-	waiting, active, stop := policy.StreamContext(ctx)
-	unhook := context.AfterFunc(waiting, func() { cancel(errIdle) })
-	t.active, t.stop = active, func() { unhook(); stop() }
+	t.active, t.stop = policy.WatchIdle(ctx, cancel)
 }
 
 // activeBody 在收到任何位元組時回報活動，SSE 註解形式的保活訊息也計入。
@@ -84,7 +71,7 @@ func (c *Client) Stream(ctx context.Context, policy retry.Policy, protocol rudy.
 		apply = a.chat
 	}
 	for !a.done {
-		if err := interrupted(ctx); err != nil {
+		if err := retry.Interrupted(ctx); err != nil {
 			return a.result(err)
 		}
 		timer.start(ctx, cancel, policy)
@@ -93,7 +80,7 @@ func (c *Client) Stream(ctx context.Context, policy retry.Policy, protocol rudy.
 		if !more {
 			err := decoder.Err()
 			if err != nil {
-				err = cmp.Or(interrupted(ctx), err)
+				err = cmp.Or(retry.Interrupted(ctx), err)
 			} else if a.reply.FinishReason == "" {
 				err = invalidResponse(resp, "")
 			}
@@ -121,7 +108,7 @@ func (c *Client) Stream(ctx context.Context, policy retry.Policy, protocol rudy.
 		for _, event := range a.events {
 			event.ProtocolEvent, event.Raw = name, raw
 			if emit(ctx, event) != nil {
-				return a.result(interrupted(ctx))
+				return a.result(retry.Interrupted(ctx))
 			}
 		}
 	}
@@ -145,10 +132,15 @@ func (c *Client) open(ctx context.Context, protocol rudy.Protocol, req Request) 
 type assembly struct {
 	reply   Reply
 	indexes []int // 與 reply.ToolCalls 逐項對應的來源索引，維持遞增。
-	resp    *http.Response
-	events  []rudy.Event // 目前這筆 SSE 產生的事件。
-	err     error        // 終止事件本身的錯誤。
-	done    bool         // 不需再讀取。
+
+	// 片段先寫入緩衝，reply 的字串直接引用其內容，避免每段都複製已收到的全部文字。
+	body, refusal strings.Builder
+	arguments     []*strings.Builder // 與 reply.ToolCalls 逐項對應。
+
+	resp   *http.Response
+	events []rudy.Event // 目前這筆 SSE 產生的事件。
+	err    error        // 終止事件本身的錯誤。
+	done   bool         // 不需再讀取。
 }
 
 // result 優先回報終止事件的錯誤，其次為格式錯誤，最後才是終止後的連線問題。
@@ -161,9 +153,15 @@ func (a *assembly) result(err error) (Reply, error) {
 
 func (a *assembly) text(delta string) {
 	if delta != "" {
-		a.reply.Text += delta
+		a.body.WriteString(delta)
+		a.reply.Text = a.body.String()
 		a.events = append(a.events, rudy.Event{Kind: rudy.EventTextDelta, TextDelta: delta})
 	}
+}
+
+func (a *assembly) refuse(delta string) {
+	a.refusal.WriteString(delta)
+	a.reply.Refusal = a.refusal.String()
 }
 
 // tool 併入一個工具片段。whole 表示 arguments 為完整參數，只補上尚未收到的部分。
@@ -176,6 +174,7 @@ func (a *assembly) tool(index *int, id, name, arguments string, whole bool) bool
 	if !found {
 		a.indexes = slices.Insert(a.indexes, i, *index)
 		a.reply.ToolCalls = slices.Insert(a.reply.ToolCalls, i, ToolCall{})
+		a.arguments = slices.Insert(a.arguments, i, new(strings.Builder))
 	}
 	call := &a.reply.ToolCalls[i]
 	if id != "" && call.ID != "" && id != call.ID {
@@ -195,7 +194,8 @@ func (a *assembly) tool(index *int, id, name, arguments string, whole bool) bool
 	if call.Name == "" {
 		call.Name, delta.Name = name, name
 	}
-	call.Arguments += arguments
+	a.arguments[i].WriteString(arguments)
+	call.Arguments = a.arguments[i].String()
 	if delta.ID != "" || delta.Name != "" || delta.Arguments != "" {
 		a.events = append(a.events, rudy.Event{Kind: rudy.EventToolCallDelta, ToolCall: &delta})
 	}
@@ -286,7 +286,7 @@ func (a *assembly) chat(name string, raw []byte) (string, bool) {
 			continue
 		}
 		a.text(choice.Delta.Content)
-		a.reply.Refusal += choice.Delta.Refusal
+		a.refuse(choice.Delta.Refusal)
 		for _, call := range choice.Delta.ToolCalls {
 			if !a.tool(call.Index, call.ID, call.Function.Name, call.Function.Arguments, false) {
 				return name, false
@@ -353,7 +353,7 @@ func (a *assembly) response(name string, raw []byte) (string, bool) {
 		if json.Unmarshal(in.Delta, &value) != nil {
 			return name, false
 		}
-		a.reply.Refusal += value
+		a.refuse(value)
 	case "response.function_call_arguments.delta":
 		return name, json.Unmarshal(in.Delta, &value) == nil && a.tool(in.Index, "", "", value, false)
 	case "response.function_call_arguments.done":

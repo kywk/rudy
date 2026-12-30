@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -188,4 +189,35 @@ func TestClassification(t *testing.T) {
 	if bad.TraceID != "" || bad.SourceCode != "" || bad.RetryAfter != nil {
 		t.Fatal("unsafe metadata")
 	}
+}
+
+func TestPoll(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		var at []time.Duration
+		err := Poll(t.Context(), func() (bool, error) {
+			at = append(at, time.Since(start))
+			return len(at) == 9, nil
+		})
+		want := []time.Duration{0, 250, 750, 1750, 3750, 7750, 15750, 25750, 35750} // 毫秒，間隔上限 10 秒。
+		for i := range want {
+			want[i] *= time.Millisecond
+		}
+		if err != nil || !slices.Equal(at, want) {
+			t.Errorf("%v, %v", at, err)
+		}
+
+		// 完成或失敗後立即返回，等待期間可中斷。
+		cause := errors.New("synthetic")
+		start = time.Now()
+		if err := Poll(t.Context(), func() (bool, error) { return false, cause }); err != cause || time.Since(start) != 0 {
+			t.Errorf("%v，經過 %v", err, time.Since(start))
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		defer cancel()
+		calls := 0
+		if err := Poll(ctx, func() (bool, error) { calls++; return false, nil }); !errors.Is(err, rudy.Timeout) || calls != 2 {
+			t.Errorf("%v，呼叫 %d 次", err, calls)
+		}
+	})
 }

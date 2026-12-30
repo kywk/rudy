@@ -3,7 +3,6 @@ package corgi
 import (
 	"context"
 	"encoding/json"
-	"slices"
 
 	sdk "github.com/kywk/corgi/sdks/go"
 	"github.com/kywk/rudy"
@@ -97,10 +96,8 @@ type cardFields struct {
 			Params   any    `json:"params"`
 		} `json:"extensions"`
 	} `json:"capabilities"`
-	InputModes []string `json:"defaultInputModes"`
-	Skills     []struct {
-		InputModes []string `json:"inputModes"`
-	} `json:"skills"`
+	InputModes []string    `json:"defaultInputModes"`
+	Skills     []a2a.Skill `json:"skills"`
 }
 
 // inspect 核對已驗簽名片的介面與擴充，通過時分類為零。
@@ -140,14 +137,6 @@ func inspect(raw []byte, endpoint string, receipt bool) (Card, rudy.ErrorKind) {
 	if receipt && !card.Receipt {
 		return Card{}, rudy.UnsupportedCapability
 	}
-	modes := in.InputModes
-	for _, skill := range in.Skills {
-		modes = append(modes, skill.InputModes...)
-	}
-	for _, mode := range modes {
-		if !slices.Contains(card.InputModes, mode) {
-			card.InputModes = append(card.InputModes, mode)
-		}
-	}
+	card.InputModes = a2a.InputModes(in.InputModes, in.Skills)
 	return card, 0
 }
