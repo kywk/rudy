@@ -19,6 +19,7 @@ type runner struct {
 	out      string
 	environ  []string
 	settings map[string]string
+	progress func(stage string) // 回報目前專案的階段。
 }
 
 // project 處理一個專案，所有變更都在 <out>/<name> 之內。
@@ -73,6 +74,7 @@ func (p *project) process(ctx context.Context) error {
 	p.log = log
 	p.gorun = goRunner{root: p.repo, env: goEnv(p.environ, p.settings, p.isolated), log: log}
 
+	p.progress("複製並盤點")
 	if err := p.copySource(ctx, logPath); err != nil {
 		return err
 	}
@@ -164,6 +166,7 @@ func firstError(first, next error) error {
 func (p *project) upgrade(ctx context.Context, logPath string) error {
 	before := func(c *checkReport) *checkResult { return &c.Before }
 	after := func(c *checkReport) *checkResult { return &c.After }
+	p.progress("升級前檢查")
 	if err := p.runChecks(ctx, "before", before); err != nil {
 		return err
 	}
@@ -172,6 +175,7 @@ func (p *project) upgrade(ctx context.Context, logPath string) error {
 			p.warn(fmt.Sprintf("檢查 %s 在升級前就未通過：%s", c.Name, status(c.Before.Status)))
 		}
 	}
+	p.progress("更新相依")
 	updated, err := p.update(ctx)
 	if err != nil {
 		return failure{"update_failed", "更新相依失敗，見 " + code(logPath)}
@@ -188,6 +192,7 @@ func (p *project) upgrade(ctx context.Context, logPath string) error {
 		p.report.Reasons = append(p.report.Reasons, reason{"checks_missing", "沒有設定檢查，升級結果未經驗證"})
 		return nil
 	}
+	p.progress("升級後檢查")
 	if err := p.runChecks(ctx, "after", after); err != nil {
 		return err
 	}
