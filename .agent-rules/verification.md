@@ -4,27 +4,26 @@
 
 ## 隔離環境
 
-先在每台執行主機確認工作樹、測試副本、輸出、資料庫及掛載來源的實體路徑。測試用工作樹放在 `~/workspace/worktrees/`，單次驗證使用 `~/workspace/tests/rudy/<卡號>/<執行批號>/`。不得將指回同步目錄的符號連結當作隔離。跨庫測試同時遵循各庫規範。
+工作樹放在 `~/workspace/worktrees/`，單次驗證使用 `~/workspace/tests/rudy/<卡號>/<批號>/`，不得以符號連結指回同步目錄。[scripts/isolated.sh](../scripts/isolated.sh) 會設定所有快取與暫存路徑，並停用工作區與自動換版，因此要驗證的 Go 須先放在 `PATH` 最前方，切換方式見[準備環境](../docs/maintenance.md#準備環境)。
 
-在該目錄下分開設定 `TMPDIR`、`GOTMPDIR`、`GOCACHE`、`GOMODCACHE`、`GOPATH`、建置輸出、日誌、報告與測資。Docker 主機在同一隔離範圍的 `docker/<服務>/` 建立絕對路徑 bind mount，啟動後核對掛載。依個人規則，無法滿足路徑條件先回報阻塞。
+```sh
+bash scripts/isolated.sh <卡號> <批號> go test ./...
+bash scripts/isolated.sh <卡號> <批號> go test -race ./...
+bash scripts/isolated.sh <卡號> <批號> go vet ./...
+```
+
+Docker 的 bind mount 放在同一隔離目錄的 `docker/<服務>/`，啟動後核對掛載。跨庫測試同時遵循各庫規範。路徑條件無法滿足時先回報。
 
 ## 驗證順序
 
-於含當次變更的隔離副本或工作樹執行。以 [scripts/isolated.sh](../scripts/isolated.sh) 指定卡號、批號及命令，範例見[隔離與重播](../docs/tracking/p0/baseline.md#隔離與重播)。先執行卡片所需測試，再於整合版驗收。下列命令依範圍選用。歷史探針見 [P0 驗收](../docs/tracking/handoff/p0.md)。避免同時執行多份 `tests/corgi`，以免[耗盡臨時埠](../docs/tracking/p4-tasks.md#結果)。
+1. 先執行變更所在套件與對應的 `tests/<管道>`。
+2. 交付前以[版本表](../docs/maintenance.md#準備環境)的各 Go 版本執行整包測試，另檢查競態、vet、格式、`go mod tidy -diff` 與文件連結。
+3. 改動傳輸、A2A 或 Corgi 時，發布前另以[真實 Gateway](../tests/gateway/README.md)驗收。
 
-```sh
-go version
-go env GOMOD GOWORK GOCACHE GOMODCACHE GOTMPDIR
-go test ./...
-go test -race ./...
-go vet ./...
-go list -m -json all
-```
-
-最低版本驗證使用指定工具鏈並設定 `GOTOOLCHAIN=local`。乾淨建置以 `GOWORK=off` 排除相鄰工作區替換，逐一核對模組來源。另驗離線封裝時使用相應的建置模式與封裝清單。交付前檢查格式、契約、文件連結與來源目錄，確認沒有新測試產物。
-
-一般 CI 僅使用模擬服務與合成資料。隔離的真實 Corgi Gateway 另行驗收，需記錄 Gateway 與 SDK 版本。付費模型及第三方 Agent 屬選驗，須有相應授權。報告分列通過、失敗、受阻及未執行，不保存金鑰或業務原文。
+- 同一時間只執行一份 `tests/corgi`，同時多份會耗盡本機臨時埠。其他套件可並行。
+- 改動串流或 SSE 時，前後各跑一次[效能基準](../docs/architecture/design.md#效能要求)。
+- 真實 Gateway、付費模型與第三方 Agent 須有相應授權。報告分列通過、失敗、受阻及未執行，不保存金鑰或業務原文。
 
 ## 清理
 
-保留必要的去敏驗收證據後，停用並移除本次專用容器與網路、解除掛載，清理本次可重建的臨時資料。不得全域清理或刪除其他工作的資源。依個人規則，安全可刪但尚未清理的最小目錄留下 `DELETED_SAFE.md`，仍使用或安全性待確認時留下 `KEEP.md`。交付時列出保留原因、標記位置及子代理的清理結果。
+只清理本次建立的容器、網路、掛載、工作樹與測試目錄。模組快取為唯讀，刪除前先執行 `chmod -R u+w`。可刪但尚未清理的最小目錄留下 `DELETED_SAFE.md`，仍使用或安全性待確認時留下 `KEEP.md`。交付時列出保留原因與標記位置。

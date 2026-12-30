@@ -48,8 +48,8 @@ use_go 1.26.0
 | 用途 | 版本 | 必要檢查 |
 | --- | --- | --- |
 | 最低版本 | 1.26.0，即 `go.mod` 的 `go` | 全部測試、封裝預演 |
-| 建議版本 | 1.26.12，即 `go.mod` 的 `toolchain` | 全部測試、競態、vet、相依整理、弱點 |
-| 主要開發版本 | 1.27.5，隨 Go 發布更新 | 全部測試、弱點、封裝預演 |
+| 最低系列修補版 | 1.26.12，隨 Go 1.26 更新 | 全部測試、競態、vet、弱點 |
+| 建議與開發版本 | 1.27.5，即 `go.mod` 的 `toolchain` | 全部測試、競態、vet、相依整理、弱點、封裝預演 |
 
 ## 發布版本
 
@@ -65,7 +65,7 @@ use_go 1.26.0
     cd ~/workspace/worktrees/rudy/rc1
     ```
 
-2. **更新內容**　提交前改好[變更紀錄](../CHANGELOG.md)、`README.md` 的安裝指令、[release.md](release.md) 的目前版本與升級指令。標籤包含的文件之後無法修改。變更紀錄須列出相容性影響、升級步驟，以及 Go、協定與 Corgi SDK 的版本變動。 公開介面有變動時，先依[相容範圍](release.md#相容範圍)判斷要提高哪一級版號，再依 `tests/api` 檔案開頭的說明更新清單。測試會比對公開介面與 JSON 格式，未更新的變動會失敗。
+2. **更新內容**　提交前改好[變更紀錄](../CHANGELOG.md)、`README.md` 的安裝指令、[release.md](release.md) 的目前版本與升級指令。標籤包含的文件之後無法修改。變更紀錄須列出相容性影響、升級步驟，以及 Go、協定與 Corgi SDK 的版本變動。公開介面有變動時，先依[相容範圍](release.md#相容範圍)判斷要提高哪一級版號，再依 `tests/api` 檔案開頭的說明更新清單。測試會比對公開介面與 JSON 格式，未更新的變動會失敗。
 3. **驗證程式**　依[版本表](#準備環境)以三個 Go 版本執行，各用不同批號。逐版執行全部測試，因為同時跑多份 `tests/corgi` 會耗盡本機臨時埠。
 
     ```sh
@@ -77,10 +77,10 @@ use_go 1.26.0
     bash scripts/isolated.sh release go12612 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
     ```
 
-    弱點檢查須沒有發現問題。最低版 1.26.0 的標準函式庫有已知弱點，檢查一定失敗，因此不在該版執行。消費端應使用建議版本以上的修補版建置。
+    弱點檢查須沒有發現問題。最低版 1.26.0 的標準函式庫有已知弱點，檢查一定失敗，因此不在該版執行。消費端應使用沒有已知弱點的修補版建置，例如 1.26.12 或 1.27.5。
 
 4. **驗證真實 Gateway**　傳輸、A2A 或 Corgi 的程式有變動時，依[真實 Gateway 驗收](../tests/gateway/README.md)執行。
-5. **預演封裝**　提交後，以最低版與主要開發版各執行一次。每次使用新批號，例如 `pack1260-1`、`pack1275-1`，兩次的校驗值須相同，並記下輸出的 `h1:` 值。
+5. **預演封裝**　提交後，以最低版與建議版本各執行一次。每次使用新批號，例如 `pack1260-1`、`pack1275-1`，兩次的校驗值須相同，並記下輸出的 `h1:` 值。
 
     ```sh
     use_go 1.26.0
@@ -198,7 +198,7 @@ git branch -d release/v1.0.0-rc.1
 | `failed`，`update_failed` | `go get`、`go mod tidy` 或重建 `vendor` 失敗。查看 `<out>/<專案>/logs/` |
 | `failed`，`interrupted` | 執行中斷，該案尚未完成。重跑 |
 
-工具只準備相依變更，不修改 Go 原始碼。處理順序與報告格式見[介面約定](tracking/p7.md#ru-23-介面約定)。
+工具只準備相依變更，不修改 Go 原始碼。處理順序與報告格式見[工具設計](architecture/design/upgrade.md)。
 
 ## 排除故障
 
@@ -208,7 +208,7 @@ git branch -d release/v1.0.0-rc.1
 
 | 現象 | 查核與處理 |
 | --- | --- |
-| `InvalidConfig` | 來源種類、協定或必要欄位錯誤。修正設定，尚未連線 |
+| `InvalidConfig` | 設定錯誤或 TLS 憑證驗證失敗。以 `errors.As` 讀取 `Reason`，設定錯誤會指出欄位 |
 | `EndpointDenied` | 目的地未核准，或名片網址與端點不同。確認後更新允許清單，不要全面放寬。來源要求重新導向時一律拒絕，須將端點改為最終網址。送件時遇到重新導向屬結果不明 |
 | `AuthenticationFailed`、`PermissionDenied` | 確認金鑰與授權範圍。Corgi 目錄對無效金鑰也回 `PermissionDenied` |
 | `UnsupportedCapability` | 來源沒有該能力，例如外部 Agent 不能依訊息識別碼查回。改用支援的操作或來源 |

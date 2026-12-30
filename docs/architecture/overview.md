@@ -1,6 +1,6 @@
 # 架構總覽
 
-Rudy 隨消費端建置。下圖的 Rudy 區塊位於消費端程序內，沒有獨立的 Rudy 伺服器。操作名稱對應[呼叫契約](../consumer-contract.md)，共用型別與介面見[公開契約](../../contract.go)。
+Rudy 隨消費端建置。下圖的 Rudy 區塊位於消費端程序內，沒有獨立的 Rudy 伺服器。操作名稱對應[呼叫契約](../consumer-contract.md)，共用型別與介面見[公開契約](../../contract.go)，精確規則見[設計](design.md)。
 
 ```mermaid
 flowchart TD

@@ -12,7 +12,7 @@
 
 ## 設計與驗收
 
-[產品規格](requirements/spec.md)定義預期行為，[架構](architecture/overview.md)說明套件邊界，[驗收矩陣](requirements/acceptance.md)列出通過條件。精確的 Go 簽章與保存格式見[公開介面清單](../tests/api/api.txt)和[格式樣本](../tests/api/testdata)。
+[產品規格](requirements/spec.md)定義預期行為，[架構](architecture/overview.md)說明套件邊界，[設計](architecture/design.md)定義各管道的精確規則，[驗收矩陣](requirements/acceptance.md)列出通過條件。精確的 Go 簽章與保存格式見[公開介面清單](../tests/api/api.txt)和[格式樣本](../tests/api/testdata)。
 
 開發時參考[專案規範](../AGENTS.md)。查詢進度與歷次驗收請看[交接](tracking/handoff/start.md)、[任務卡](tracking/tasks.md)與[分批計畫](tracking/implementation-plan.md)。
 

@@ -58,7 +58,7 @@ target, err := client.Resolve(ctx)
 - 目標不能接新工作時，以 `rudy.Error.SourceCode` 區分暫停、封存、停用與尚未建立。
 - `Discover` 與 `Resolve` 提供業務契約原文，`Send` 與 `Stream` 送件前以它驗證輸入。
 
-完整流程見[子專案範例](../examples/corgi/provision.go)，詳細約定見 [P4 紀錄](tracking/p4.md#行為約定)。
+完整流程見[子專案範例](../examples/corgi/provision.go)，詳細約定見[專案與探索設計](architecture/design/corgi.md#專案與探索)。
 
 ## 受管任務
 
@@ -87,7 +87,7 @@ if result.Task != nil {
 - 取消成功不代表程序已停止。`ProcessStopped` 與 `ResourcesReleased` 為 nil 時表示仍待確認。
 - 由直連 Agent 執行的受管任務無法依訊息識別碼查回，也沒有停止證據。
 
-完整流程見[受管任務範例](../examples/corgi/task.go)，詳細約定見 [RU-15 紀錄](tracking/p4-tasks.md#行為約定)。
+完整流程見[受管任務範例](../examples/corgi/task.go)，詳細約定見[受管任務設計](architecture/design/corgi.md#受管任務)。
 
 ## 名片與執行回條
 

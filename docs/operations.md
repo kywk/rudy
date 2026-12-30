@@ -1,6 +1,6 @@
 # 連線與執行規則
 
-`v1.0.0-rc.1` 維持 `v0.2.0` 的連線、逾時與重試預設。任務狀態、結果驗證及用量的語意見[消費端呼叫契約](consumer-contract.md)。
+任務狀態、結果驗證及用量的語意見[消費端呼叫契約](consumer-contract.md)。
 
 ## 連線目的地
 
@@ -23,7 +23,7 @@ Rudy 預設驗證 TLS 憑證。消費端可按部署需求設定自訂 CA、mTLS
 
 ### 傳輸設定
 
-建立用戶端時只檢查設定，發出請求時才解析目的地及代理。所有 DNS 回覆均須符合政策，實際撥號或代理的 CONNECT 使用已核對的數字位址，TLS 仍核對原主機名。換來源時重建用戶端。
+建立用戶端時只檢查設定，發出請求時才解析目的地及代理。所有 DNS 回覆均須符合政策，實際撥號或代理的 CONNECT 使用已核對的數字位址，TLS 仍核對原主機名。主機有多個位址時，依序嘗試建立連線，連上後才送出請求。換來源時重建用戶端。
 
 - `Network.Allowlist` 接受主機名稱、IP 或 CIDR。對內網 HTTP，另用 `PrivateHTTPEndpoints` 逐一列出完整端點，核准範圍含該基底路徑下的請求。代理也要核准，且須支援 CONNECT。
 - `Network.PinnedAddress` 指定來源主機唯一可連線的 IP，設定後不查來源的 DNS，TLS 仍核對原主機名稱。HTTPS 的內網 IP 仍須列入 `Allowlist`，已核准的 `PrivateHTTPEndpoints` 不必重複列出，禁用的位址仍會拒絕。端點本身是 IP 時兩者須相同。使用代理時，CONNECT 的目的地是這個 IP，代理的位址另行解析。
@@ -69,7 +69,7 @@ Rudy 預設驗證 TLS 憑證。消費端可按部署需求設定自訂 CA、mTLS
 
 Rudy 提供可用 Go `errors.Is` 判斷的錯誤類別。來源有提供時，保留 HTTP 狀態碼、來源錯誤代碼、追蹤識別碼與建議等待時間，讓消費端無須解析錯誤訊息。
 
-用 `errors.As` 取得 `*rudy.Error` 讀取上述資訊。追蹤識別碼取自回應的 `X-Request-Id`。JSON-RPC 沒有提供原因名稱時，來源代碼採標準錯誤碼對應的名稱，例如 `-32000` 為 `SERVER_ERROR`。設定錯誤等本機拒絕沒有來源資訊，只能以 `errors.Is` 判斷類別。
+用 `errors.As` 取得 `*rudy.Error` 讀取上述資訊。設定錯誤的 `Reason` 指出不符的欄位，例如 `Endpoint is not approved by Network`，不含設定值。文字供人閱讀，可能調整，程式不可比對。追蹤識別碼取自回應的 `X-Request-Id`。JSON-RPC 沒有提供原因名稱時，來源代碼採標準錯誤碼對應的名稱，例如 `-32000` 為 `SERVER_ERROR`。本機拒絕沒有狀態碼與來源代碼。
 
 | 類別 | 意義 |
 | --- | --- |
@@ -102,7 +102,7 @@ Rudy 提供可用 Go `errors.Is` 判斷的錯誤類別。來源有提供時，�
 
 消費端可透過共用 Observer 介面選用 Go `slog`、OpenTelemetry 追蹤與指標、自訂觀測器，或停用觀測。核心函式庫不強制依賴監控平台，也不自行啟動監控伺服器。
 
-將觀測器設在 `Source.Runtime.Observer`，再建立管道用戶端。每次 `Run` 記一筆，內部送件、等待與查件不重複計算，重試次數累計在同一筆。回呼另行發起的操作獨立記錄。模型的本機能力查詢與不支援的試跑不產生觀測。用法見[觀測範例](../examples/observe/observe.go)，欄位與屬性名稱見[觀測約定](tracking/p5.md#觀測約定)。
+將觀測器設在 `Source.Runtime.Observer`，再建立管道用戶端。每次 `Run` 記一筆，內部送件、等待與查件不重複計算，重試次數累計在同一筆。回呼另行發起的操作獨立記錄。模型的本機能力查詢與不支援的試跑不產生觀測。用法見[觀測範例](../examples/observe/observe.go)，欄位與屬性名稱見[觀測設計](architecture/design/observability.md)。
 
 | 方式 | 設定 |
 | --- | --- |

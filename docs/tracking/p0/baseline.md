@@ -21,7 +21,7 @@ Corgi Gateway 模組 宣告 Go 1.26.0、toolchain go1.27.5。獨立 SDK 宣告 G
 | RU-02 Go 平台 | ru-02 | docs/tracking/p0/toolchain.md、tests/p0/toolchain/ | A01、A05、A07、A09 |
 | RU-03 Corgi 整合 | ru-03 | docs/tracking/p0/corgi.md、tests/p0/corgi/ | A13、A16、A21 |
 
-在隔離工作樹內，將下例的 Go 路徑換成指定版本的絕對路徑。腳本將產物分到 `~/workspace/tests/rudy/<卡號>/<批號>/`，透過 `RUDY_TEST_ROOT` 供命令使用。不同卡片或並行執行使用不同目錄。重播時換新批號，結束時只清理本次資料。未使用 Docker。
+`tests/p0` 已移除，重播探針時從標籤 `v0.2.0` 取得。在隔離工作樹內，將下例的 Go 路徑換成指定版本的絕對路徑。腳本將產物分到 `~/workspace/tests/rudy/<卡號>/<批號>/`，透過 `RUDY_TEST_ROOT` 供命令使用。不同卡片或並行執行使用不同目錄。重播時換新批號，結束時只清理本次資料。未使用 Docker。
 
 ```sh
 go_bin="$HOME/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.12.darwin-arm64/bin/go"

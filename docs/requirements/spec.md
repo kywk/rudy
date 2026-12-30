@@ -1,5 +1,7 @@
 # Rudy 產品規格
 
+本頁定義產品行為與邊界，[設計](../architecture/design.md)定義精確規則、常數與實作結構。重新實作時兩份一起使用。
+
 Rudy 是隨消費端建置的 Go 函式庫，以單一模組 `github.com/kywk/rudy` 發布，最低支援 Go 1.26.0。目標是讓同一段業務程式只換來源設定，就能用相同的輸入與輸出契約呼叫模型、外部 Agent 或 Corgi 受管 Agent。
 
 ## 產品邊界
@@ -33,6 +35,7 @@ Rudy 是隨消費端建置的 Go 函式庫，以單一模組 `github.com/kywk/ru
 | 核對項目 | 判定依據 |
 | --- | --- |
 | 套件分工、公開符號及保存格式 | [架構](../architecture/overview.md)、[Go API 清單](../../tests/api/api.txt)、[JSON 樣本](../../tests/api/testdata)與[相容範圍](../release.md#相容範圍)。樣本驗證序列化，實際設定仍須通過來源驗證 |
+| 狀態、錯誤分類與各管道的精確規則 | [設計](../architecture/design.md)及其各管道文件 |
 | 呼叫與錯誤行為 | [呼叫契約](../consumer-contract.md)與[統一入口黑箱測試](../../tests/runner)。以同一合成請求切換三種來源，比對狀態、回呼順序、驗證結果及實際請求次數 |
 | 測試與維護工具 | 提供可外部匯入的 [rudytest](../../rudytest/server.go)、[使用範例](../chat-example.md)、乾淨與離線建置，以及[批次升級工具](../release.md#跨專案批次升級)。逐案報告版本、變更與驗收結果，預設不合併或部署 |
 

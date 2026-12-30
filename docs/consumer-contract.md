@@ -166,7 +166,7 @@ reply, err := client.Stream(ctx, model.Request{Request: request, Tools: tools}, 
 - `ToolCall.Arguments` 保留模型原文。消費端核對授權與參數後執行，將結果放入 `Turns`，自行決定是否送下一輪。後續的使用者訊息放在 `Turn.Input`，排在同一輪的回覆與工具結果之後。可參考[串流與工具範例](../examples/model/conversation.go)。
 - `Metadata` 及圖片、PDF 以外的附件沒有對應欄位，會明確拒絕。
 
-狀態、事件與終止判斷的完整約定見 [P2 紀錄](tracking/p2.md#行為約定)。
+狀態、事件與終止判斷的完整約定見[直連模型設計](architecture/design/model.md)。
 
 ### Agent 名片與信任範圍
 
@@ -208,7 +208,7 @@ result, err := client.Stream(ctx, request, rudy.RunOptions{OnTask: store.Save, O
 - 來源要求補充輸入或授權時，等待與串流會停止，回報 `UnsupportedCapability`，狀態仍為 `accepted`。
 - `Cancel` 至多送出一次，結果不明時先查件。`ConfirmStop` 沒有標準證據可用，不會推定程序已停止。
 
-流程見[任務保存與接續範例](../examples/agent/task.go)，完整約定見 [P3 紀錄](tracking/p3.md#行為約定)。
+流程見[任務保存與接續範例](../examples/agent/task.go)，完整約定見[直連 Agent 設計](architecture/design/agent.md)。
 
 ### 保存與查回
 

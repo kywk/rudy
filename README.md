@@ -22,7 +22,7 @@ go get github.com/kywk/rudy@v0.2.0
 
 即使呼叫回傳錯誤，也要檢查執行狀態並保存已取得的任務紀錄。受理不明時先[查回原任務](docs/consumer-contract.md#保存與查回)，避免重複送件。
 
-[文件導覽](docs/README.md) · [產品規格](docs/requirements/spec.md) · [維護手冊](docs/maintenance.md) · [開發規範](AGENTS.md)
+[文件導覽](docs/README.md) · [產品規格](docs/requirements/spec.md) · [設計](docs/architecture/design.md) · [維護手冊](docs/maintenance.md) · [開發規範](AGENTS.md)
 
 ## 授權
 

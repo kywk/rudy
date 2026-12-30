@@ -23,7 +23,7 @@ PATH="$HOME/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.12.darwin-arm64/bin:$P
   bash scripts/isolated.sh RU-03 replay-sdk env GOFLAGS=-race bash tests/p0/sdk-source/check.sh "$HOME/kywk/project/corgi"
 ```
 
-[重播腳本](../../../tests/p0/sdk-source/check.sh)以獨立模組取得原版 SDK 後離線執行[斷線測試](../../../tests/p0/sdk-source/testdata/replay_test.go)。先用 GET 建立可重用的 HTTP/1.1 連線，合成伺服器收完整個第一筆 POST 後立即斷線。兩次呼叫分別使用全新的伺服器。
+[重播腳本](https://github.com/kywk/rudy/blob/v0.2.0/tests/p0/sdk-source/check.sh)以獨立模組取得原版 SDK 後離線執行[斷線測試](../../../tests/ru13/testdata/replay_test.go)。先用 GET 建立可重用的 HTTP/1.1 連線，合成伺服器收完整個第一筆 POST 後立即斷線。兩次呼叫分別使用全新的伺服器。
 
 | 只呼叫一次的操作 | 收到的 POST | SDK 結果 |
 | --- | --- | --- |

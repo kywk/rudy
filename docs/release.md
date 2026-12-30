@@ -22,7 +22,7 @@ Rudy 使用獨立 Git 儲存庫，所有套件依[單一模組決策](adr/0008-s
 
 ## Go 版本與相依套件
 
-**最低版本為 Go 1.26.0，建議工具鏈為 Go 1.26.12。** 2026-12-23 依開工後指示更新 Q36。原定 Go 1.23 的相容性評估發現，選用的官方 A2A v2.9.0、OpenAI Go v3.111.0 及 OpenTelemetry trace v1.48.0 皆宣告 Go 1.26.0。單一模組的下限適用所有管道。實際測試與校驗見 [RU-02](tracking/p0/toolchain.md)。
+**最低版本為 Go 1.26.0，建議工具鏈為 Go 1.27.5。** 選用的官方 A2A v2.9.0、OpenAI Go v3.111.0 及 OpenTelemetry trace v1.48.0 皆宣告 Go 1.26.0。單一模組的下限適用所有管道。實際測試與校驗見 [RU-02](tracking/p0/toolchain.md)。
 
 消費端須先讓建置環境、CI 與離線建置工具支援 Go 1.26 以上，再引入 Rudy 並核對模組宣告。
 
@@ -103,7 +103,7 @@ go run ./cmd/rudy-upgrade inventory -config projects.json -out <新目錄> -rudy
 go run ./cmd/rudy-upgrade prepare -config projects.json -out <另一個新目錄> -rudy v1.0.0-rc.1
 ```
 
-先用 `inventory` 查看版本差異與阻礙，再用 `prepare` 更新並執行回歸。設定檔列出各專案的儲存庫、模組與檢查命令，格式與各項規則見[介面約定](tracking/p7.md#ru-23-介面約定)。檢查命令會實際執行，工具不是沙箱，只列入可信任的命令。
+先用 `inventory` 查看版本差異與阻礙，再用 `prepare` 更新並執行回歸。設定檔列出各專案的儲存庫、模組與檢查命令，格式與各項規則見[工具設計](architecture/design/upgrade.md)。檢查命令會實際執行，工具不是沙箱，只列入可信任的命令。
 
 從 `<out>/report.md` 查看各案結果。採用時在該專案的新分支執行 `git apply <out>/<專案>/upgrade.patch`，再依該專案的流程審查、提交與部署。處理完後可直接刪除 `<out>`，其中含各案的模組與建置快取。
 
