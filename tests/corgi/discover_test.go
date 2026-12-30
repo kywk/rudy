@@ -67,13 +67,13 @@ func TestDiscoverContent(t *testing.T) {
 
 func TestDiscoverEmptyAndInvalid(t *testing.T) {
 	t.Parallel()
-	run := func(body string) (corgi.Directory, error, int) {
+	run := func(body string) (corgi.Directory, int, error) {
 		g := newGateway(t)
 		g.set(opList, func(h *hit) { h.send(200, body) })
 		d, err := newClient(t, g.source()).Discover(t.Context())
-		return d, err, g.count(opList)
+		return d, g.count(opList), err
 	}
-	if d, err, _ := run(`{"items":[]}`); err != nil || len(d.Agents) != 0 || d.ProjectID != parent {
+	if d, _, err := run(`{"items":[]}`); err != nil || len(d.Agents) != 0 || d.ProjectID != parent {
 		t.Errorf("沒有目標不是錯誤：%+v %v", d, err)
 	}
 	for name, body := range map[string]string{
@@ -86,7 +86,7 @@ func TestDiscoverEmptyAndInvalid(t *testing.T) {
 		"契約為陣列":   agentPage("", `{"alias":"a","businessContractSchema":[]}`),
 		"無法解析":    `{`,
 	} {
-		d, err, n := run(body)
+		d, n, err := run(body)
 		if !errors.Is(err, rudy.InvalidResponse) || n != 1 || len(d.Agents) != 0 {
 			t.Errorf("%s：%+v %v，請求 %d", name, d, err, n)
 		}
@@ -124,7 +124,7 @@ func TestDiscoverPaging(t *testing.T) {
 		}
 	}
 
-	limit := func(next func(n int) string) (error, int) {
+	limit := func(next func(n int) string) (int, error) {
 		g := newGateway(t)
 		g.set(opList, func(h *hit) {
 			if h.n > 120 {
@@ -134,12 +134,12 @@ func TestDiscoverPaging(t *testing.T) {
 			h.send(200, agentPage(next(h.n), item("a"+strconv.Itoa(h.n))))
 		})
 		_, err := newClient(t, g.source()).Discover(t.Context())
-		return err, g.count(opList)
+		return g.count(opList), err
 	}
-	if err, n := limit(func(int) string { return "same" }); !errors.Is(err, rudy.InvalidResponse) || n > 3 {
+	if n, err := limit(func(int) string { return "same" }); !errors.Is(err, rudy.InvalidResponse) || n > 3 {
 		t.Errorf("游標重複：%v，請求 %d", err, n)
 	}
-	if err, n := limit(func(n int) string { return "c" + strconv.Itoa(n) }); !errors.Is(err, rudy.InvalidResponse) || n != 100 {
+	if n, err := limit(func(n int) string { return "c" + strconv.Itoa(n) }); !errors.Is(err, rudy.InvalidResponse) || n != 100 {
 		t.Errorf("超過 100 頁：%v，請求 %d", err, n)
 	}
 	// 跨頁別名重複。

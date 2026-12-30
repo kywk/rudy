@@ -275,7 +275,9 @@ func TestSubscribeRedirect(t *testing.T) {
 	t.Parallel()
 	each(t, func(t *testing.T, b binding) {
 		trap := newFake(t, b)
-		r := runSubscribe(t, b, func(c *call) { http.Redirect(c.w, c.r, trap.endpoint()+"/tasks/x:subscribe", 307) },
+		r := runSubscribe(t, b, func(c *call) {
+			http.Redirect(c.w, c.r, trap.endpoint()+"/tasks/x:subscribe", http.StatusTemporaryRedirect)
+		},
 			func(s *rudy.Source) {
 				s.Network.PrivateHTTPEndpoints = append(s.Network.PrivateHTTPEndpoints, trap.endpoint())
 			}, nil)

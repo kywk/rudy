@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SDK_GO 可指定本機 Go 1.26 執行檔。
+# SDK_GO 可指定本機 Go 1.26 或 1.27 執行檔。
 # bash scripts/isolated.sh RU-13 p1-1223 bash tests/ru13/check.sh <Corgi 路徑> <完整提交>
 set -euo pipefail
 root=$(cd "${RUDY_TEST_ROOT:?請透過 scripts/isolated.sh 執行}" && pwd -P)
@@ -17,8 +17,8 @@ export GIT_NO_REPLACE_OBJECTS=1 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=file
 export GOPROXY=off GOSUMDB=off GOVCS='*:off' GOTOOLCHAIN=local GOWORK=off GOTELEMETRYDIR="$root/tmp/telemetry"
 sdk_go=${SDK_GO:-go}
 version=$("$sdk_go" env GOVERSION)
-if [[ $version != go1.26.* ]]; then
-    echo "需要 Go 1.26，實際為 $version" >&2
+if [[ $version != go1.26.* && $version != go1.27.* ]]; then
+    echo "需要 Go 1.26 或 1.27，實際為 $version" >&2
     exit 1
 fi
 if [[ $(git -C "$repo" rev-parse --verify "$rev^{commit}") != "$rev" ]]; then
@@ -31,7 +31,7 @@ probe=$(mktemp -d "$root/consumer.XXXXXXXX")
 git -C "$repo" archive --format=tar "$rev" sdks/go | tar -xf - -C "$probe"
 here=$(dirname "$0")
 cp "$here/testdata/contracts_test.go" "$probe/"
-cp "$here/../p0/sdk-source/testdata/replay_test.go" "$probe/"
+cp "$here/testdata/replay_test.go" "$probe/"
 cd "$probe"
 cat > go.mod <<'MOD'
 module example.invalid/consumer

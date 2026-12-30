@@ -277,7 +277,7 @@ func TestCancelKeepsEarlierAcceptance(t *testing.T) {
 			"不明":   status(503),
 			"斷線":   func(c *call) { c.drop() },
 			"無法解析": func(c *call) { c.ok(`{}`) },
-			"轉址":   func(c *call) { http.Redirect(c.w, c.r, "/elsewhere", 307) },
+			"轉址":   func(c *call) { http.Redirect(c.w, c.r, "/elsewhere", http.StatusTemporaryRedirect) },
 		} {
 			f := newFake(t, b)
 			f.on(h)

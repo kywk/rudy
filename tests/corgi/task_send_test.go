@@ -276,7 +276,7 @@ func TestSendOutcome(t *testing.T) {
 		{"408", problem(408, "slow"), rudy.StatusUnknown, rudy.Timeout, "slow"},
 		{"500", problem(500, "boom"), rudy.StatusUnknown, rudy.Unavailable, "boom"},
 		{"503", problem(503, "down"), rudy.StatusUnknown, rudy.Unavailable, "down"},
-		{"重新導向", func(c *call) { http.Redirect(c.w, c.r, "/elsewhere", 307) }, rudy.StatusUnknown, rudy.EndpointDenied, ""},
+		{"重新導向", func(c *call) { http.Redirect(c.w, c.r, "/elsewhere", http.StatusTemporaryRedirect) }, rudy.StatusUnknown, rudy.EndpointDenied, ""},
 		{"無法解析", body(200, "{"), rudy.StatusUnknown, rudy.InvalidResponse, ""},
 		{"尾端多餘", body(200, `{"task":{"id":"t","status":{"state":"TASK_STATE_WORKING"}}} x`), rudy.StatusUnknown, rudy.InvalidResponse, ""},
 		{"立即訊息", body(200, `{"message":{"messageId":"m","role":"ROLE_AGENT","parts":[{"text":"hi"}]}}`), rudy.StatusUnknown, rudy.InvalidResponse, ""},

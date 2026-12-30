@@ -69,7 +69,7 @@ func TestCancelOutcome(t *testing.T) {
 		{"503", problem(503), nil, rudy.Unavailable, "nil", true},
 		{"中斷", func(*call) { abortCall() }, nil, rudy.Unavailable, "nil", true},
 		{"回覆遺失", func(c *call) { c.forward(); abortCall() }, nil, rudy.Unavailable, "nil", true},
-		{"重新導向", func(c *call) { http.Redirect(c.w, c.r, "/x", 302) }, nil, rudy.EndpointDenied, "nil", true},
+		{"重新導向", func(c *call) { http.Redirect(c.w, c.r, "/x", http.StatusFound) }, nil, rudy.EndpointDenied, "nil", true},
 		{"逾時", func(c *call) { c.hang() }, nil, rudy.Timeout, "nil", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

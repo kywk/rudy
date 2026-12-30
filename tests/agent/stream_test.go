@@ -840,7 +840,9 @@ func TestStreamRedirect(t *testing.T) {
 	t.Parallel()
 	each(t, func(t *testing.T, b binding) {
 		trap := newFake(t, b)
-		failStream(t, b, func(c *call) { http.Redirect(c.w, c.r, trap.endpoint()+"/message:stream", 307) },
+		failStream(t, b, func(c *call) {
+			http.Redirect(c.w, c.r, trap.endpoint()+"/message:stream", http.StatusTemporaryRedirect)
+		},
 			func(s *rudy.Source) {
 				s.Network.PrivateHTTPEndpoints = append(s.Network.PrivateHTTPEndpoints, trap.endpoint())
 			}, rudy.StatusUnknown, rudy.EndpointDenied)
