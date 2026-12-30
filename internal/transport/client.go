@@ -60,7 +60,7 @@ func New(s rudy.Source) (*http.Client, error) {
 		c.timeout = 10 * time.Second
 	}
 	if c.ref != "" && c.resolver == nil {
-		return nil, rudy.InvalidConfig
+		return nil, &rudy.Error{Kind: rudy.InvalidConfig, Reason: "CredentialRef requires Runtime.Credentials"}
 	}
 
 	// 僅取用不改變路由、TLS 信任或重送行為的欄位。禁止 HTTP/2 自動重試及重用失效連線。
@@ -113,7 +113,7 @@ func (c *client) RoundTrip(req *http.Request) (*http.Response, error) {
 
 	ctx, cancel := context.WithTimeout(req.Context(), c.timeout)
 	defer cancel()
-	var target string
+	var target []string
 	var err error
 	if c.pin.IsValid() {
 		target, err = pinned(c.endpoint, []netip.Addr{c.pin}, c.allow)
@@ -123,7 +123,7 @@ func (c *client) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	var proxy string
+	var proxy []string
 	if c.proxy != nil {
 		proxy, err = resolve(ctx, c.proxy, c.allow)
 		if err != nil {

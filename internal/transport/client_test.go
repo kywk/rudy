@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -27,7 +28,7 @@ func TestAddressPolicy(t *testing.T) {
 	u := policy.URL("https://agent.invalid")
 	public := netip.MustParseAddr("8.8.8.8")
 	private := netip.MustParseAddr("10.1.2.3")
-	if addr, err := pinned(u, []netip.Addr{public}, nil); err != nil || addr != "8.8.8.8:443" {
+	if addr, err := pinned(u, []netip.Addr{public}, nil); err != nil || !slices.Equal(addr, []string{"8.8.8.8:443"}) {
 		t.Fatal(addr, err)
 	}
 	if _, err := pinned(u, []netip.Addr{public, private}, nil); !errors.Is(err, rudy.EndpointDenied) {
@@ -87,7 +88,7 @@ func TestNoReplayOrRedirect(t *testing.T) {
 			t.Error("missing credential")
 		}
 		if r.Method == "GET" {
-			http.Redirect(w, r, "/other", 307)
+			http.Redirect(w, r, "/other", http.StatusTemporaryRedirect)
 			return
 		}
 		io.Copy(io.Discard, r.Body)
